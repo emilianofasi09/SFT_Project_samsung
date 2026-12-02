@@ -564,6 +564,12 @@ svg{display:block}
 }
 .code__head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .badge-row{display:flex;gap:8px;flex-wrap:wrap}
+.perm{
+  display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);
+  padding-top:9px;border-top:1px dashed var(--line-2);cursor:pointer;
+}
+.perm input{width:15px;height:15px;accent-color:var(--brand-2);cursor:pointer}
+
 .status-badge{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:650;border:1px solid var(--line);background:var(--surface)}
 .status-badge--ok{background:var(--green-soft);border-color:#c8ebdd;color:var(--green)}
 .status-badge--warn{background:var(--amber-soft);border-color:#f7e0bd;color:var(--amber)}

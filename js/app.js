@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
-import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers } from "./views.js";
+import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
@@ -797,6 +797,10 @@ document.addEventListener("click", async (e) => {
       }
 
       case "add-member":
+        if (!canInviteMembers(state)) {
+          toast("Gli inviti li gestisce il team leader: chiedi a lui di autorizzarti.", "warn", 6000);
+          break;
+        }
         if (state.mode === "firebase") openInviteModal();
         else openMemberModal();
         break;
@@ -1225,6 +1229,19 @@ document.addEventListener(
   },
   true
 );
+
+/* Il team leader concede o toglie il permesso di invitare. */
+document.addEventListener("change", async (e) => {
+  const box = e.target?.closest?.("[data-can-invite]");
+  if (!box) return;
+  try {
+    await Store.setCanInvite(box.dataset.canInvite, box.checked);
+    toast(box.checked ? "Ora può invitare nuovi compagni" : "Permesso di invito rimosso", "ok", 3500);
+  } catch (err) {
+    toast(esc(err.message), "err", 6000);
+  }
+  render({ force: true });
+});
 
 /* ------------------------------------------------------------------ tema */
 const LS_THEME = "sft.theme.v1";

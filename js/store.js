@@ -183,6 +183,13 @@ export function defaultProject() {
   };
 }
 
+/* Solo il team leader, o chi è stato autorizzato da lui, può gestire gli inviti. */
+function canInviteNow() {
+  const me = (state.members || []).find((m) => m.uid === state.user?.uid) || {};
+  const role = me.role || state.user?.role || "";
+  return role === "Team leader" || me.canInvite === true;
+}
+
 /* ------------------------------------------------------------------ local */
 let local = null;
 
@@ -697,6 +704,7 @@ export const Store = {
   /* ---------------------------- inviti ---------------------------- */
   async addInvite({ name, email, role }) {
     if (state.mode !== "firebase") throw new Error("Gli inviti servono la modalità Firebase.");
+    if (!canInviteNow()) throw new Error("Solo il team leader può invitare nuovi compagni.");
     const cleanEmail = String(email || "").trim().toLowerCase();
     const cleanName = String(name || "").trim();
     if (!cleanName) throw new Error("Inserisci il nome del compagno.");
@@ -722,8 +730,37 @@ export const Store = {
     return cleanEmail;
   },
 
+  async setCanInvite(memberUid, value) {
+    const allowed = Boolean(value);
+    const member = (state.members || []).find((m) => m.uid === memberUid);
+    if (state.mode === "firebase") {
+      const { doc, updateDoc } = fb.fsMod;
+      await updateDoc(doc(fb.db, "members", memberUid), { canInvite: allowed });
+      await this.logActivity(
+        "team",
+        allowed ? "ha autorizzato a invitare" : "ha revocato il permesso di invito",
+        member?.name || ""
+      );
+      return;
+    }
+    const localMember = local.members.find((m) => m.uid === memberUid);
+    if (!localMember) return;
+    localMember.canInvite = allowed;
+    local.activity.push(
+      pushActivity({
+        kind: "team",
+        action: allowed ? "ha autorizzato a invitare" : "ha revocato il permesso di invito",
+        detail: localMember.name || ""
+      })
+    );
+    writeLocal();
+    hydrateLocal();
+    emit();
+  },
+
   async deleteInvite(id) {
     if (state.mode !== "firebase") return;
+    if (!canInviteNow()) throw new Error("Solo il team leader può annullare un invito.");
     const inv = (state.invites || []).find((i) => i.id === id);
     const { doc, deleteDoc } = fb.fsMod;
     await deleteDoc(doc(fb.db, "invites", id));
