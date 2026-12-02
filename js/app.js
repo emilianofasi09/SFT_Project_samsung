@@ -201,7 +201,7 @@ function renderAuth() {
   authEl.innerHTML = `
   <div class="auth__side">
     <div class="brand" style="padding:0">
-      <div class="brand__mark">SFT</div>
+      <img class="brand__mark" src="assets/sft-logo.svg" alt="Solve for Tomorrow">
       <div class="brand__text"><strong>Operative Platform</strong><span>Solve for Tomorrow</span></div>
     </div>
     <div class="auth__pitch">

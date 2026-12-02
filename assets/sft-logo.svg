@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Solve for Tomorrow">
+  <defs>
+    <linearGradient id="sft-sky" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#3F6BF7"/>
+      <stop offset=".55" stop-color="#1E40D2"/>
+      <stop offset="1" stop-color="#11236E"/>
+    </linearGradient>
+    <linearGradient id="sft-sun" x1="0" y1="0" x2=".35" y2="1">
+      <stop offset="0" stop-color="#FFE081"/>
+      <stop offset="1" stop-color="#FFA51E"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="16" fill="url(#sft-sky)"/>
+  <rect x=".8" y=".8" width="62.4" height="62.4" rx="15.3" fill="none"
+        stroke="#ffffff" stroke-opacity=".18" stroke-width="1.6"/>
+
+  <!-- sole che sorge -->
+  <path d="M16 34a16 16 0 0 1 32 0z" fill="url(#sft-sun)"/>
+
+  <!-- orizzonte -->
+  <path d="M11 34h42" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- riflesso sull'acqua -->
+  <path d="M24.5 45h15" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-opacity=".34"/>
+</svg>
