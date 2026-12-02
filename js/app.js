@@ -2,6 +2,7 @@
    APP — bootstrap, routing, rendering, interazioni
    ========================================================================== */
 
+import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
 import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
 import {
