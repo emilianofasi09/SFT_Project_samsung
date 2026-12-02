@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SFT Operative Platform">
+  <defs>
+    <linearGradient id="sft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1428A0"/>
+      <stop offset="1" stop-color="#0B1A66"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#sft)"/>
+  <path d="M43.5 22.8c0-5.6-23-6.4-23 4.6 0 8.2 23 4.4 23 12.6 0 8.3-23 7.4-23 1.6"
+        fill="none" stroke="#ffffff" stroke-width="6.2" stroke-linecap="round"/>
+</svg>

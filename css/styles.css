@@ -121,6 +121,14 @@ svg{display:block}
 .brand__text strong{font-size:13.5px;color:#fff;letter-spacing:-.1px}
 .brand__text span{font-size:11px;color:#7d8dbb;letter-spacing:.3px;text-transform:uppercase}
 
+/* marchi di contesto: Samsung + Solve for Tomorrow */
+.lockup{display:grid;gap:6px;justify-items:start;margin-top:auto;padding:16px 10px 2px}
+.lockup__samsung{height:13px;width:auto;filter:brightness(0) invert(1);opacity:.9}
+.lockup__sft{font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.auth__logos{display:flex;align-items:center;gap:12px;margin-top:26px;flex-wrap:wrap}
+.auth__logos .lockup__samsung{height:15px;opacity:.95}
+.auth__logos .lockup__sft{font-size:10px;color:rgba(255,255,255,.72)}
+
 .nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex:1;padding-bottom:8px}
 .nav__item{
   display:flex;align-items:center;gap:11px;border:0;background:transparent;color:#a3b0d3;
@@ -135,7 +143,7 @@ svg{display:block}
 .nav__icon{width:18px;height:18px;flex:0 0 18px;opacity:.85}
 .nav__item.is-active .nav__icon{opacity:1}
 
-.sidebar__foot{margin-top:auto;display:grid;gap:10px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.sidebar__foot{margin-top:0;display:grid;gap:10px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
 .mode{
   font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;font-weight:700;
   color:#8fa2d6;padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);

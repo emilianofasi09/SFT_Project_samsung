@@ -214,6 +214,10 @@ function renderAuth() {
         <li><span class="auth__tick">✓</span><span><b>Registro delle modifiche</b> — ogni azione con autore e orario.</span></li>
       </ul>
     </div>
+    <div class="auth__logos">
+      <img class="lockup__samsung" src="assets/samsung-wordmark.svg" alt="Samsung">
+      <span class="lockup__sft">Solve for Tomorrow</span>
+    </div>
     <p class="auth__legal">Progetto scolastico · Samsung Solve for Tomorrow — tecnologie per l'inclusione.</p>
   </div>
 
