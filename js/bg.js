@@ -27,12 +27,21 @@ function start(cv) {
     { y: 0.92, amp: 15, len: 0.0085, speed: 0.00023, alpha: 0.08, width: 1 }
   ];
 
-  /* i colori seguono il tema: blu pieno sul chiaro, azzurro tenue sullo scuro */
+  /* i colori seguono il tema: blu carico sul bianco, azzurro luminoso sul nero,
+     con opacità tarate perché in entrambi i temi gli elementi si vedano. */
   function palette() {
     const dark = document.documentElement.dataset.theme === "dark";
     return dark
-      ? { dot: "rgba(176,190,255,", line: "rgba(150,168,255,", wave: "rgba(140,160,255," }
-      : { dot: "rgba(42,60,255,", line: "rgba(42,60,255,", wave: "rgba(42,60,255," };
+      ? {
+          dot: "rgba(205,215,255,", dotA: 0.62,
+          line: "rgba(172,186,255,", lineA: 0.5,
+          wave: "rgba(158,175,255,", waveBoost: 2.2
+        }
+      : {
+          dot: "rgba(42,60,255,", dotA: 0.46,
+          line: "rgba(42,60,255,", lineA: 0.38,
+          wave: "rgba(42,60,255,", waveBoost: 1.7
+        };
   }
 
   function resize() {
@@ -70,7 +79,7 @@ function start(cv) {
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = `${p.wave}${w.alpha})`;
+      ctx.strokeStyle = `${p.wave}${Math.min(0.55, w.alpha * p.waveBoost)})`;
       ctx.lineWidth = w.width;
       ctx.stroke();
     }
@@ -88,7 +97,7 @@ function start(cv) {
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = `${p.line}${(1 - dist / maxDist) * 0.28})`;
+        ctx.strokeStyle = `${p.line}${(1 - dist / maxDist) * p.lineA})`;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -98,7 +107,7 @@ function start(cv) {
     for (const a of particles) {
       ctx.beginPath();
       ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-      ctx.fillStyle = `${p.dot}0.34)`;
+      ctx.fillStyle = `${p.dot}${p.dotA})`;
       ctx.fill();
     }
   }
