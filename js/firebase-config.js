@@ -19,7 +19,7 @@ export const firebaseConfig = {
    Incolla qui il Client ID OAuth (Google Cloud → API e servizi → Credenziali
    → ID client OAuth, tipo "Applicazione web"). È un valore pubblico. */
 export const googleDrive = {
-  clientId: "",
+  clientId: "924622018138-7k0a62uhboqfj673hepee848ptkfs2ft.apps.googleusercontent.com",
   scope: "https://www.googleapis.com/auth/drive"
 };
 
