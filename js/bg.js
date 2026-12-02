@@ -1,9 +1,10 @@
 /* =============================================================================
-   SFONDO DINAMICO — pallini che volano, linee fra quelli vicini, onde lente
+   SFONDO DINAMICO — mini loghi Solve for Tomorrow che fluttuano
    -----------------------------------------------------------------------------
-   Canvas a tutta finestra, puramente decorativo: non intercetta i clic, non
-   tocca il contenuto, si ferma quando la scheda non è visibile e resta fermo
-   (un solo disegno) per chi ha attivato "riduci movimento" nel sistema.
+   Canvas a tutta finestra, puramente decorativo: i loghi ritagliati
+   (assets/sft-logo.png) vagano lentamente in posizioni casuali, senza mai
+   sovrapporsi ad altre decorazioni. Non intercetta i clic, si ferma quando la
+   scheda non è visibile e resta fermo per chi ha attivato "riduci movimento".
    ========================================================================== */
 
 const canvas = document.getElementById("bgCanvas");
@@ -14,35 +15,45 @@ function start(cv) {
   if (!ctx) return;
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const LOGO_SRC = "assets/sft-logo.png";
+
   let W = 0;
   let H = 0;
   let dpr = 1;
-  let particles = [];
+  let items = [];
   let raf = 0;
   let running = false;
+  let aspect = 1.13; /* altezza/larghezza del logo: 298/263 */
 
-  const waves = [
-    { y: 0.70, amp: 22, len: 0.0060, speed: 0.00017, alpha: 0.13, width: 1.2 },
-    { y: 0.82, amp: 30, len: 0.0045, speed: -0.00012, alpha: 0.10, width: 1.6 },
-    { y: 0.92, amp: 15, len: 0.0085, speed: 0.00023, alpha: 0.08, width: 1 }
-  ];
+  /* logo originale + versione a silhouette chiara per il tema scuro */
+  const logo = new Image();
+  logo.decoding = "async";
+  let logoReady = false;
+  let silhouette = null;
 
-  /* i colori seguono il tema: blu carico sul bianco, azzurro luminoso sul nero,
-     con opacità tarate perché in entrambi i temi gli elementi si vedano. */
-  function palette() {
-    const dark = document.documentElement.dataset.theme === "dark";
-    return dark
-      ? {
-          dot: "rgba(205,215,255,", dotA: 0.62,
-          line: "rgba(172,186,255,", lineA: 0.5,
-          wave: "rgba(158,175,255,", waveBoost: 2.2
-        }
-      : {
-          dot: "rgba(42,60,255,", dotA: 0.46,
-          line: "rgba(42,60,255,", lineA: 0.38,
-          wave: "rgba(42,60,255,", waveBoost: 1.7
-        };
+  logo.onload = () => {
+    logoReady = true;
+    aspect = logo.naturalHeight / logo.naturalWidth || aspect;
+    silhouette = makeSilhouette(logo, "#cdd5ff");
+    if (!running) draw(performance.now());
+  };
+  logo.src = LOGO_SRC;
+
+  function makeSilhouette(img, color) {
+    const size = Math.min(512, Math.max(img.naturalWidth, img.naturalHeight));
+    const off = document.createElement("canvas");
+    off.width = size;
+    off.height = size;
+    const c = off.getContext("2d");
+    if (!c) return null;
+    c.drawImage(img, 0, 0, size, size);
+    c.globalCompositeOperation = "source-in";
+    c.fillStyle = color;
+    c.fillRect(0, 0, size, size);
+    return off;
   }
+
+  const isDark = () => document.documentElement.dataset.theme === "dark";
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -55,71 +66,65 @@ function start(cv) {
     if (!running) draw(performance.now());
   }
 
+  /* posizioni casuali ma distribuite a griglia: niente mucchi di loghi */
   function seed() {
-    const count = Math.round(Math.min(90, Math.max(26, (W * H) / 26000)));
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * W,
-      y: Math.random() * H,
-      vx: (Math.random() - 0.5) * 0.26,
-      vy: (Math.random() - 0.5) * 0.26,
-      r: 1 + Math.random() * 1.7
-    }));
+    const target = Math.round(Math.min(40, Math.max(10, (W * H) / 54000)));
+    const cols = Math.max(2, Math.round(Math.sqrt((target * W) / H)));
+    const rows = Math.max(2, Math.ceil(target / cols));
+    const cw = W / cols;
+    const ch = H / rows;
+
+    items = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (items.length >= target + cols) break;
+        items.push({
+          x: cw * c + Math.random() * cw,
+          y: ch * r + Math.random() * ch,
+          vx: (Math.random() - 0.5) * 0.2,
+          vy: (Math.random() - 0.5) * 0.2,
+          size: 20 + Math.random() * 26,
+          rot: (Math.random() - 0.5) * 0.55,
+          rotV: (Math.random() - 0.5) * 0.00022,
+          bob: Math.random() * Math.PI * 2,
+          alpha: 0.55 + Math.random() * 0.45
+        });
+      }
+    }
   }
 
   function draw(time) {
-    const p = palette();
     ctx.clearRect(0, 0, W, H);
+    if (!logoReady) return;
 
-    /* onde: tre sinusoidi che scorrono a velocità diverse */
-    for (const w of waves) {
-      ctx.beginPath();
-      const base = H * w.y;
-      for (let x = 0; x <= W; x += 10) {
-        const y = base + Math.sin(x * w.len + time * w.speed) * w.amp;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = `${p.wave}${Math.min(0.55, w.alpha * p.waveBoost)})`;
-      ctx.lineWidth = w.width;
-      ctx.stroke();
-    }
+    const dark = isDark();
+    const src = (dark && silhouette) || logo;
+    const baseAlpha = dark ? 0.26 : 0.19;
 
-    /* linee solo fra i pallini vicini: l'effetto "costellazione" */
-    const maxDist = 130;
-    for (let i = 0; i < particles.length; i++) {
-      const a = particles[i];
-      for (let j = i + 1; j < particles.length; j++) {
-        const b = particles[j];
-        const dx = a.x - b.x;
-        const dy = a.y - b.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxDist) continue;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = `${p.line}${(1 - dist / maxDist) * p.lineA})`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
+    for (const it of items) {
+      const s = it.size;
+      const h = s * aspect;
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      ctx.rotate(it.rot);
+      ctx.globalAlpha = baseAlpha * it.alpha;
+      ctx.drawImage(src, -s / 2, -h / 2, s, h);
+      ctx.restore();
     }
-
-    /* i pallini */
-    for (const a of particles) {
-      ctx.beginPath();
-      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-      ctx.fillStyle = `${p.dot}${p.dotA})`;
-      ctx.fill();
-    }
+    ctx.globalAlpha = 1;
   }
 
   function step(time) {
-    for (const a of particles) {
-      a.x += a.vx;
-      a.y += a.vy;
-      if (a.x < -20) a.x = W + 20;
-      if (a.x > W + 20) a.x = -20;
-      if (a.y < -20) a.y = H + 20;
-      if (a.y > H + 20) a.y = -20;
+    for (const it of items) {
+      it.x += it.vx;
+      it.y += it.vy + Math.sin(time * 0.0004 + it.bob) * 0.05;
+      it.rot += it.rotV;
+
+      const m = it.size;
+      if (it.x < -m) it.x = W + m;
+      if (it.x > W + m) it.x = -m;
+      if (it.y < -m) it.y = H + m;
+      if (it.y > H + m) it.y = -m;
     }
     draw(time);
     raf = requestAnimationFrame(step);
