@@ -1,10 +1,10 @@
 /* =============================================================================
-   SFONDO DINAMICO — mini loghi Solve for Tomorrow che fluttuano
+   SFONDO DINAMICO — piccole scritte Samsung che fluttuano
    -----------------------------------------------------------------------------
-   Canvas a tutta finestra, puramente decorativo: i loghi ritagliati
-   (assets/sft-logo.png) vagano lentamente in posizioni casuali, senza mai
-   sovrapporsi ad altre decorazioni. Non intercetta i clic, si ferma quando la
-   scheda non è visibile e resta fermo per chi ha attivato "riduci movimento".
+   Canvas a tutta finestra, puramente decorativo: il wordmark Samsung
+   (assets/samsung-wordmark.svg) scorre in piccolo in posizioni casuali.
+   Non intercetta i clic, si ferma quando la scheda non è visibile e resta
+   fermo per chi ha attivato "riduci movimento".
    ========================================================================== */
 
 const canvas = document.getElementById("bgCanvas");
@@ -15,7 +15,7 @@ function start(cv) {
   if (!ctx) return;
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const LOGO_SRC = "assets/sft-logo.png";
+  const LOGO_SRC = "assets/samsung-wordmark.svg";
 
   let W = 0;
   let H = 0;
@@ -23,7 +23,7 @@ function start(cv) {
   let items = [];
   let raf = 0;
   let running = false;
-  let aspect = 1.13; /* altezza/larghezza del logo: 298/263 */
+  let aspect = 1080 / 7051; /* altezza/larghezza del wordmark Samsung */
 
   /* logo originale + versione a silhouette chiara per il tema scuro */
   const logo = new Image();
@@ -34,22 +34,26 @@ function start(cv) {
   logo.onload = () => {
     logoReady = true;
     aspect = logo.naturalHeight / logo.naturalWidth || aspect;
-    silhouette = makeSilhouette(logo, "#cdd5ff");
+    silhouette = makeSilhouette(logo, "#d8dfff");
     if (!running) draw(performance.now());
   };
   logo.src = LOGO_SRC;
 
+  /* silhouette per il tema scuro, mantenendo le proporzioni reali del marchio */
   function makeSilhouette(img, color) {
-    const size = Math.min(512, Math.max(img.naturalWidth, img.naturalHeight));
+    const max = 1600;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
     const off = document.createElement("canvas");
-    off.width = size;
-    off.height = size;
+    off.width = w;
+    off.height = h;
     const c = off.getContext("2d");
     if (!c) return null;
-    c.drawImage(img, 0, 0, size, size);
+    c.drawImage(img, 0, 0, w, h);
     c.globalCompositeOperation = "source-in";
     c.fillStyle = color;
-    c.fillRect(0, 0, size, size);
+    c.fillRect(0, 0, w, h);
     return off;
   }
 
@@ -83,7 +87,7 @@ function start(cv) {
           y: ch * r + Math.random() * ch,
           vx: (Math.random() - 0.5) * 0.2,
           vy: (Math.random() - 0.5) * 0.2,
-          size: 20 + Math.random() * 26,
+          size: 44 + Math.random() * 42,
           rot: (Math.random() - 0.5) * 0.55,
           rotV: (Math.random() - 0.5) * 0.00022,
           bob: Math.random() * Math.PI * 2,
@@ -99,7 +103,7 @@ function start(cv) {
 
     const dark = isDark();
     const src = (dark && silhouette) || logo;
-    const baseAlpha = dark ? 0.26 : 0.19;
+    const baseAlpha = dark ? 0.3 : 0.22;
 
     for (const it of items) {
       const s = it.size;
