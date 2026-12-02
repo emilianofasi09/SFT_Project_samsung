@@ -15,6 +15,15 @@ export function isOnline(p) {
   return Boolean(p && p.online && Date.now() - (p.lastSeen || 0) < DEFAULTS.onlineWindowMs);
 }
 
+/* Ultimo accesso di un componente: online adesso oppure quanto tempo fa. */
+export function lastSeenLabel(online, lastSeen) {
+  if (online) return "Online ora";
+  if (!lastSeen) return "Non ancora entrato";
+  const diff = Date.now() - new Date(lastSeen).getTime();
+  if (diff < 60000) return "Visto meno di un minuto fa";
+  return `Ultimo accesso ${relTime(lastSeen)}`;
+}
+
 export function onlineMembers(state) {
   return state.presence
     .filter(isOnline)
@@ -636,6 +645,8 @@ function inviteRow(inv) {
 }
 
 function memberCard(state, m, online) {
+  const presence = (state.presence || []).find((p) => p.uid === m.uid) || null;
+  const lastSeen = presence?.lastSeen || null;
   const tasks = (state.tasks || []).filter((t) => t.assignee === m.uid);
   const done = tasks.filter((t) => t.status === "fatto").length;
   const docs = (state.documents || []).filter((d) => d.uploadedBy === m.uid).length;
@@ -652,7 +663,7 @@ function memberCard(state, m, online) {
     </div>
     <div class="member__state">
       <span class="dot ${online ? "dot--online" : "dot--offline"}"></span>
-      ${online ? "Online ora" : "Offline"}
+      <span title="${lastSeen ? esc(fmtDateTime(lastSeen)) : ""}">${esc(lastSeenLabel(online, lastSeen))}</span>
       ${m.email ? `<span class="muted small" style="margin-left:auto;overflow:hidden;text-overflow:ellipsis">${esc(m.email)}</span>` : ""}
     </div>
     <div class="stats-mini">
