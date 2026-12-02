@@ -108,6 +108,24 @@ Il team ha già Drive. Il flusso è:
 
 Su Firestore restano **nome, categoria, autore, data e URL**: chiunque apra la piattaforma vede il materiale, chi ha il link apre il file. Funziona su piano gratuito, con account separati e registro delle modifiche completo. YouTube e Figma funzionano allo stesso modo.
 
+### A2. Caricare i file dalla piattaforma (upload diretto su Drive)
+
+Oltre ai link, l'Archivio ha il riquadro **Carica su Google Drive**: incolli il link della cartella, premi **Collega Google** e trascini il file. Il file viene **creato davvero dentro la cartella** (Drive API v3) e la riga compare nell'archivio con autore, data e categoria.
+
+Serve un **Client ID OAuth** pubblico, da creare una volta sola:
+
+1. [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) → **Abilita** (stesso progetto di Firebase).
+2. API e servizi → **Schermata di consenso OAuth** → **Esterno** → aggiungi i 5 indirizzi del team come **utenti di test**.
+3. Credenziali → **Crea credenziali → ID client OAuth → Applicazione web** → origini JavaScript autorizzate: `http://localhost:5173` (più il dominio di hosting quando pubblicate).
+4. Incolla il Client ID in `js/firebase-config.js` → `googleDrive.clientId`.
+
+Note pratiche:
+
+- L'accesso è **per persona**: ogni componente collega il proprio account Google, così i file risultano creati da lui.
+- Lo scope richiesto è `drive` (completo): con l'app in stato *Testing* Google mostra la schermata "app non verificata" → **Continua**. Va bene per un progetto scolastico con pochi utenti.
+- Il token dura circa un'ora: se scade, la piattaforma richiede di nuovo l'accesso al primo upload.
+- I file vengono creati con l'account collegato, quindi contano sulla sua quota Drive.
+
 ### B. Cloudflare R2 — 10 GB gratis
 
 R2 dà 10 GB/mese e traffico in uscita gratuito, ma l'attivazione passa da un checkout con metodo di pagamento. Se lo attivi:

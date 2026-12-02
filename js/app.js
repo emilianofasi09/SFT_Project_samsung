@@ -8,6 +8,12 @@ import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
 import { DEFAULTS } from "./firebase-config.js";
+import {
+  uploadFile as driveUploadFile,
+  folderIdFromUrl,
+  connect as driveConnect,
+  isConfigured as driveConfigured
+} from "./drive.js";
 
 const $ = (sel) => document.querySelector(sel);
 const viewRoot = $("#viewRoot");
@@ -422,6 +428,24 @@ function bindKanban() {
 }
 
 function bindArchivio() {
+  const driveInput = $("#driveInput");
+  const driveZone = $("#driveDrop");
+
+  driveZone?.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    driveZone.classList.add("drag-over");
+  });
+  driveZone?.addEventListener("dragleave", () => driveZone.classList.remove("drag-over"));
+  driveZone?.addEventListener("drop", (e) => {
+    e.preventDefault();
+    driveZone.classList.remove("drag-over");
+    if (e.dataTransfer?.files?.length) handleDriveFiles(e.dataTransfer.files);
+  });
+  driveInput?.addEventListener("change", () => {
+    if (driveInput.files?.length) handleDriveFiles(driveInput.files);
+    driveInput.value = "";
+  });
+
   const input = $("#fileInput");
   const zone = $("#dropzone");
 
@@ -491,6 +515,63 @@ async function handleFiles(fileList) {
   suppressRender = false;
   render({ force: true });
   if (files.length) toast("Materiale aggiunto all'archivio", "ok");
+}
+
+async function handleDriveFiles(fileList) {
+  const files = Array.from(fileList);
+  if (!driveConfigured()) {
+    toast("Manca il Client ID Google: crealo da Google Cloud e incollalo in firebase-config.js (vedi Setup).", "err", 7000);
+    return;
+  }
+  const folderId = folderIdFromUrl(state.project?.driveFolderUrl || "");
+  if (!folderId) {
+    toast("Salva prima il link della cartella Drive del team.", "warn", 5000);
+    return;
+  }
+  const category = $("#driveCategory")?.value || "altro";
+  const host = $("#driveProgress");
+  if (!host) return;
+
+  suppressRender = true;
+  let done = 0;
+  for (const file of files) {
+    const row = document.createElement("div");
+    row.className = "up-row";
+    row.innerHTML = `
+      <span class="doc__icon doc__icon--doc">G</span>
+      <span class="up-row__name">${esc(file.name)}</span>
+      <span class="progress" style="width:120px"><span class="progress__bar" style="width:0%"></span></span>
+      <span class="muted small">0%</span>`;
+    host.appendChild(row);
+    const bar = row.querySelector(".progress__bar");
+    const label = row.querySelector(".muted");
+    try {
+      const result = await driveUploadFile(file, folderId, (p) => {
+        const pct = Math.round(p * 100);
+        bar.style.width = `${pct}%`;
+        label.textContent = `${pct}%`;
+      });
+      await Store.saveDocumentLink({
+        name: result.name || file.name,
+        url: result.webViewLink,
+        category,
+        storage: "drive",
+        size: file.size,
+        description: ""
+      });
+      label.textContent = "✓";
+      done++;
+      setTimeout(() => row.remove(), 1200);
+    } catch (err) {
+      console.error(err);
+      label.textContent = "errore";
+      label.style.color = "#c02626";
+      toast(`Drive: ${esc(err.message)}`, "err", 7000);
+    }
+  }
+  suppressRender = false;
+  render({ force: true });
+  if (done) toast(`${done} file depositato/i nella cartella Drive`, "ok", 5000);
 }
 
 function bindProgetto() {
@@ -624,6 +705,27 @@ document.addEventListener("click", async (e) => {
 
       case "new-link":
         openLinkModal();
+        break;
+
+      case "save-drive-folder": {
+        const url = ($("#driveFolder")?.value || "").trim();
+        if (!folderIdFromUrl(url)) {
+          toast("Link non valido: incolla l'indirizzo di una cartella Drive (…/folders/…).", "warn", 6000);
+          break;
+        }
+        await Store.saveProject({ driveFolderUrl: url });
+        toast("Cartella Drive salvata", "ok");
+        render({ force: true });
+        break;
+      }
+
+      case "connect-drive":
+        try {
+          await driveConnect();
+          toast("Google Drive collegato: ora puoi caricare i file", "ok");
+        } catch (err) {
+          toast(esc(err.message), "err", 7000);
+        }
         break;
 
       case "doc-delete": {

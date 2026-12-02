@@ -15,6 +15,14 @@ export const firebaseConfig = {
   appId: "1:924622018138:web:d2f956f37b911cc3852a63"
 };
 
+/* Google Drive — upload diretto nella cartella del team.
+   Incolla qui il Client ID OAuth (Google Cloud → API e servizi → Credenziali
+   → ID client OAuth, tipo "Applicazione web"). È un valore pubblico. */
+export const googleDrive = {
+  clientId: "",
+  scope: "https://www.googleapis.com/auth/drive"
+};
+
 /* Endpoint opzionale per l'upload su Cloudflare R2 (Worker).
    Deve accettare POST multipart/form-data con i campi:
      file, ownerUid, category

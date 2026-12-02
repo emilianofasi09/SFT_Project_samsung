@@ -7,7 +7,8 @@ import {
   daysUntil, fmtSize, ICONS, toISO, hueOf
 } from "./ui.js";
 import { STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel, DEFAULTS } from "./store.js";
-import { GITHUB_URL } from "./firebase-config.js";
+import { GITHUB_URL, googleDrive as DRIVE_CONFIG } from "./firebase-config.js";
+import { folderIdFromUrl } from "./drive.js";
 
 /* ------------------------------------------------------------------ helpers */
 export function isOnline(p) {
@@ -350,6 +351,8 @@ export function renderArchivio(state, filters) {
     </div>
   </section>
 
+  ${driveUploadCard(state)}
+
   <section class="card">
     <div class="card__head">
       <h3>Materiali del progetto</h3>
@@ -382,6 +385,52 @@ function docKind(d) {
   if (["ppt", "pptx", "key"].includes(ext)) return { cls: "pdf", label: "PPT" };
   if (["xls", "xlsx", "csv"].includes(ext)) return { cls: "doc", label: "XLS" };
   return { cls: "", label: (ext || "file").slice(0, 4).toUpperCase() };
+}
+
+function driveUploadCard(state) {
+  const configured = Boolean(DRIVE_CONFIG?.clientId);
+  const folderUrl = state.project?.driveFolderUrl || "";
+  const folderId = folderUrl ? folderIdFromUrl(folderUrl) : "";
+  const status = !configured ? "da configurare" : folderId ? "pronto" : "manca la cartella";
+
+  return `<section class="card">
+    <div class="card__head">
+      <h3>Carica su Google Drive</h3>
+      <span class="tag ${configured && folderId ? "tag--teal" : "tag--amber"}">${esc(status)}</span>
+    </div>
+    <div class="card__body" style="display:grid;gap:14px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="flex:1;min-width:240px">
+          <label class="field__label" for="driveFolder">Link della cartella Drive del team</label>
+          <input class="input" id="driveFolder" value="${esc(folderUrl)}" placeholder="https://drive.google.com/drive/folders/…">
+        </div>
+        <button class="btn" type="button" data-action="save-drive-folder">Salva cartella</button>
+        <button class="btn" type="button" data-action="connect-drive">Collega Google</button>
+      </div>
+
+      <label class="dropzone" id="driveDrop">
+        <div class="dropzone__icon">${ICONS.upload}</div>
+        <strong>Trascina qui il file: viene creato nella cartella Drive</strong>
+        <span>il file finisce davvero nella cartella e la riga compare nell'archivio con autore e data</span>
+        <input type="file" id="driveInput" multiple>
+      </label>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <select class="select" style="width:auto;min-width:180px" id="driveCategory">
+          ${DOC_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}
+        </select>
+        <span class="muted small">Serve un account Google che può modificare la cartella.</span>
+      </div>
+
+      ${!configured
+        ? `<p class="muted small" style="line-height:1.55;background:#f8fafc;border:1px solid #eef1f7;border-radius:10px;padding:10px 12px">
+            Manca il <b>Client ID OAuth</b> di Google: si crea una volta sola in Google Cloud (istruzioni nella sezione <b>Setup</b>) e va incollato in <span class="mono">js/firebase-config.js</span>.
+          </p>`
+        : ""}
+
+      <div id="driveProgress"></div>
+    </div>
+  </section>`;
 }
 
 function linkKind(url) {
@@ -827,6 +876,9 @@ service firebase.storage {
         <span class="status-badge ${cfOn ? "status-badge--ok" : ""}">
           Upload ${cfOn ? "Cloudflare R2" : "Firebase Storage"}
         </span>
+        <span class="status-badge ${DRIVE_CONFIG?.clientId ? "status-badge--ok" : "status-badge--warn"}">
+          Drive ${DRIVE_CONFIG?.clientId ? "collegabile" : "da configurare"}
+        </span>
       </div>
       ${state.warning ? `<p class="muted small" style="color:#b45309">${esc(state.warning)}</p>` : ""}
       ${state.error ? `<p class="muted small" style="color:#c02626">${esc(state.error)}</p>` : ""}
@@ -906,6 +958,35 @@ service firebase.storage {
       </div>
     </section>
   </div>
+
+  <section class="card">
+    <div class="card__head">
+      <h3>Upload diretto su Google Drive</h3>
+      <span class="tag ${DRIVE_CONFIG?.clientId ? "tag--teal" : "tag--amber"}">
+        ${DRIVE_CONFIG?.clientId ? "Client ID presente" : "Client ID mancante"}
+      </span>
+    </div>
+    <div class="card__body">
+      <div class="steps">
+        <div class="step"><div class="step__n"></div><div class="step__body">
+          <h4>Abilita l'API</h4>
+          <p><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> → <b>Abilita</b>, sullo stesso progetto di Firebase.</p>
+        </div></div>
+        <div class="step"><div class="step__n"></div><div class="step__body">
+          <h4>Schermata di consenso</h4>
+          <p>API e servizi → <b>Schermata di consenso OAuth</b> → tipo <b>Esterno</b> → aggiungi i 5 indirizzi del team come <b>utenti di test</b>.</p>
+        </div></div>
+        <div class="step"><div class="step__n"></div><div class="step__body">
+          <h4>Crea il Client ID</h4>
+          <p>Credenziali → <b>Crea credenziali → ID client OAuth</b> → tipo <b>Applicazione web</b> → origini JavaScript autorizzate: <span class="mono">http://localhost:5173</span> (e il dominio di hosting quando pubblicate).</p>
+        </div></div>
+        <div class="step"><div class="step__n"></div><div class="step__body">
+          <h4>Incolla il Client ID</h4>
+          <p>In <span class="mono">js/firebase-config.js</span>, campo <span class="mono">googleDrive.clientId</span>. È un valore pubblico. Poi in <b>Archivio → Carica su Google Drive</b> premi <b>Collega Google</b> e trascina i file.</p>
+        </div></div>
+      </div>
+    </div>
+  </section>
 
   <div class="grid-2">
     <section class="card">

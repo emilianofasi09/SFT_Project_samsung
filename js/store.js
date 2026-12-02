@@ -1063,7 +1063,7 @@ export const Store = {
 
   /* Documento “link”: il file resta su Drive/YouTube/Figma, il database conserva
      nome, categoria, autore e URL. Funziona anche senza piano Blaze. */
-  async saveDocumentLink({ name, url, category, description }) {
+  async saveDocumentLink({ name, url, category, description, storage = "link", size = 0 }) {
     const cleanUrl = String(url || "").trim();
     if (!/^https?:\/\//i.test(cleanUrl)) {
       throw new Error("Inserisci un link valido che inizi con https://");
@@ -1073,27 +1073,29 @@ export const Store = {
 
     const record = {
       name: cleanName,
-      size: 0,
-      type: "link",
+      size: size || 0,
+      type: storage === "drive" ? "drive" : "link",
       category: category || "altro",
       description: description || "",
       url: cleanUrl,
       path: "",
-      storage: "link",
+      storage,
       uploadedBy: state.user.uid,
       uploadedByName: state.user.name,
       createdAt: now()
     };
 
+    const azione = storage === "drive" ? "ha caricato su Drive" : "ha aggiunto un link al materiale";
+
     if (state.mode === "firebase") {
       const { addDoc, collection } = fb.fsMod;
       await addDoc(collection(fb.db, "documents"), record);
-      await this.logActivity("file", "ha aggiunto un link al materiale", cleanName);
+      await this.logActivity("file", azione, cleanName);
       return;
     }
 
     local.documents.push({ ...record, id: uid("doc") });
-    local.activity.push(pushActivity({ kind: "file", action: "ha aggiunto un link al materiale", detail: cleanName }));
+    local.activity.push(pushActivity({ kind: "file", action: azione, detail: cleanName }));
     writeLocal();
     hydrateLocal();
     emit();
