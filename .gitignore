@@ -14,6 +14,17 @@ Thumbs.db
 !.env.example
 *.local
 
+# chiavi di servizio Firebase / Google Cloud — MAI versionare
+*firebase-adminsdk*.json
+serviceAccount*.json
+*-credentials.json
+gcp-key*.json
+
 # build
 dist/
 build/
+
+# log della CLI Firebase
+firebase-debug.log
+firebase-debug.*.log
+.firebase/

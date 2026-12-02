@@ -243,7 +243,20 @@ async function initFirebase(cfg) {
   ]);
   const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
   const auth = authMod.getAuth(app);
-  const db = fsMod.getFirestore(app);
+
+  /* Cache locale persistente: se il wifi cade a scuola le modifiche restano in
+     coda e vengono sincronizzate appena torna la connessione. Se il browser non
+     la supporta si usa la cache in memoria, senza bloccare l'avvio. */
+  let db;
+  try {
+    db = fsMod.initializeFirestore(app, {
+      localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() })
+    });
+  } catch (err) {
+    console.warn("[firestore] cache persistente non disponibile, uso quella in memoria", err);
+    db = fsMod.getFirestore(app);
+  }
+
   const storage = stMod.getStorage(app);
   fb = { appMod, authMod, fsMod, stMod, app, auth, db, storage };
   return fb;
@@ -948,6 +961,44 @@ export const Store = {
     hydrateLocal();
     emit();
     onProgress?.(1);
+  },
+
+  /* Documento “link”: il file resta su Drive/YouTube/Figma, il database conserva
+     nome, categoria, autore e URL. Funziona anche senza piano Blaze. */
+  async saveDocumentLink({ name, url, category, description }) {
+    const cleanUrl = String(url || "").trim();
+    if (!/^https?:\/\//i.test(cleanUrl)) {
+      throw new Error("Inserisci un link valido che inizi con https://");
+    }
+    const cleanName =
+      (name || "").trim() || cleanUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "").slice(0, 80);
+
+    const record = {
+      name: cleanName,
+      size: 0,
+      type: "link",
+      category: category || "altro",
+      description: description || "",
+      url: cleanUrl,
+      path: "",
+      storage: "link",
+      uploadedBy: state.user.uid,
+      uploadedByName: state.user.name,
+      createdAt: now()
+    };
+
+    if (state.mode === "firebase") {
+      const { addDoc, collection } = fb.fsMod;
+      await addDoc(collection(fb.db, "documents"), record);
+      await this.logActivity("file", "ha aggiunto un link al materiale", cleanName);
+      return;
+    }
+
+    local.documents.push({ ...record, id: uid("doc") });
+    local.activity.push(pushActivity({ kind: "file", action: "ha aggiunto un link al materiale", detail: cleanName }));
+    writeLocal();
+    hydrateLocal();
+    emit();
   },
 
   async deleteDocument(docItem) {

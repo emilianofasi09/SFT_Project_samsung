@@ -314,15 +314,17 @@ export function renderArchivio(state, filters) {
   });
 
   const totalSize = (state.documents || []).reduce((s, d) => s + (d.size || 0), 0);
+  const cfOn = Boolean(state.config.cf?.uploadEndpoint);
   const storageLabel =
-    state.mode === "firebase"
-      ? state.config.cf?.uploadEndpoint
-        ? "Cloudflare R2"
-        : "Firebase Storage"
-      : "Archivio locale (IndexedDB)";
+    state.mode === "firebase" ? (cfOn ? "Cloudflare R2" : "Firebase Storage (piano Blaze)") : "Archivio locale (IndexedDB)";
+  const hintFree = state.mode === "firebase" && !cfOn;
 
   return `
   <section class="card">
+    <div class="card__head">
+      <h3>Deposita materiale</h3>
+      <button class="btn btn--sm" type="button" data-action="new-link">${ICONS.plus} Aggiungi link</button>
+    </div>
     <div class="card__body" style="display:grid;gap:14px">
       <label class="dropzone" id="dropzone">
         <div class="dropzone__icon">${ICONS.upload}</div>
@@ -336,8 +338,14 @@ export function renderArchivio(state, filters) {
         </select>
         <span class="muted small">Destinazione: <b>${esc(storageLabel)}</b></span>
         <span class="toolbar__spacer"></span>
-        <span class="muted small">${(state.documents || []).length} file · ${fmtSize(totalSize)}</span>
+        <span class="muted small">${(state.documents || []).length} materiali · ${totalSize ? fmtSize(totalSize) : "solo link"}</span>
       </div>
+      ${hintFree
+        ? `<p class="muted small" style="line-height:1.55;background:#f8fafc;border:1px solid #eef1f7;border-radius:10px;padding:10px 12px">
+            <b>A costo zero:</b> carica i file su Google Drive (o guardali su YouTube/Figma) e aggiungili con <b>Aggiungi link</b>. Il database conserva nome, categoria, autore e data; il contenuto resta su Drive, condiviso con chi ha il link.
+            L'upload diretto richiede Firebase Storage (piano Blaze) oppure un endpoint Cloudflare R2.
+          </p>`
+        : ""}
       <div id="uploadProgress"></div>
     </div>
   </section>
@@ -376,8 +384,26 @@ function docKind(d) {
   return { cls: "", label: (ext || "file").slice(0, 4).toUpperCase() };
 }
 
+function linkKind(url) {
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return { cls: "", label: "LINK" };
+  }
+  if (host.includes("drive.google")) return { cls: "doc", label: "DRIVE" };
+  if (host.includes("docs.google")) return { cls: "doc", label: "DOCS" };
+  if (host.includes("youtube") || host.includes("youtu.be")) return { cls: "vid", label: "YT" };
+  if (host.includes("figma")) return { cls: "img", label: "FIG" };
+  if (host.includes("canva")) return { cls: "img", label: "CANVA" };
+  if (host.includes("github")) return { cls: "zip", label: "GIT" };
+  if (host.includes("padlet") || host.includes("notion")) return { cls: "doc", label: "NOTE" };
+  return { cls: "", label: "LINK" };
+}
+
 function docRow(d) {
-  const k = docKind(d);
+  const isLink = d.storage === "link";
+  const k = isLink ? linkKind(d.url) : docKind(d);
   const catLabel = (DOC_CATEGORIES.find((c) => c.id === d.category) || { label: "Altro" }).label;
   return `<div class="doc">
     <span class="doc__icon ${k.cls ? `doc__icon--${k.cls}` : ""}">${esc(k.label)}</span>
@@ -385,14 +411,14 @@ function docRow(d) {
       <div class="doc__name">${esc(d.name)}</div>
       <div class="doc__meta">
         <span class="tag tag--ghost">${esc(catLabel)}</span>
-        <span>${esc(fmtSize(d.size))}</span>
+        ${isLink ? `<span class="tag tag--brand">link</span>` : `<span>${esc(fmtSize(d.size))}</span>`}
         <span>· ${esc(d.uploadedByName || "—")}</span>
         <span>· ${fmtDate(d.createdAt)}</span>
         ${d.description ? `<span>· ${esc(d.description)}</span>` : ""}
       </div>
     </div>
     <div class="doc__actions">
-      <button class="iconbtn" type="button" data-action="doc-download" data-id="${esc(d.id)}" title="Scarica / apri">${ICONS.download}</button>
+      <button class="iconbtn" type="button" data-action="${isLink ? "doc-open" : "doc-download"}" data-id="${esc(d.id)}" title="${isLink ? "Apri il link" : "Scarica / apri"}">${isLink ? ICONS.arrow : ICONS.download}</button>
       <button class="iconbtn" type="button" data-action="doc-delete" data-id="${esc(d.id)}" title="Elimina">${ICONS.trash}</button>
     </div>
   </div>`;
@@ -791,8 +817,8 @@ service firebase.storage {
             <p>Firestore Database → Crea database → modalità <b>produzione</b> → località europea. Poi incolla le regole qui sotto.</p>
           </div></div>
           <div class="step"><div class="step__n"></div><div class="step__body">
-            <h4>Attiva Storage</h4>
-            <p>Storage → Inizia → applica le regole Storage. Serve per depositare slide, video, PDF e prototipi.</p>
+            <h4>Storage: facoltativo, per non pagare</h4>
+            <p>Da settembre 2024 Firebase Storage richiede il piano <b>Blaze</b> (carta di credito), anche se restano 5 GB gratuiti. Se non vuoi attivarlo <b>salta questo passo</b>: metti i materiali su Google Drive e aggiungili in Archivio con “Aggiungi link”. Il database salva comunque nome, categoria, autore e data.</p>
           </div></div>
           <div class="step"><div class="step__n"></div><div class="step__body">
             <h4>Registra l'app web</h4>

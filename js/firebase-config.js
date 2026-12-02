@@ -1,22 +1,18 @@
 /* =============================================================================
    CONFIGURAZIONE — SFT Operative Platform
    -----------------------------------------------------------------------------
-   1) Firebase: incolla qui la configurazione del TUO progetto Firebase
-      (Console Firebase → Impostazioni progetto → Le tue app → Configurazione SDK).
-      Serve anche attivare: Authentication (Email/Password), Firestore, Storage.
-   2) Cloudflare (opzionale): se vuoi depositare i file su R2 invece che su
-      Firebase Storage, imposta l'endpoint del tuo Worker (vedi README).
-   3) Puoi anche compilare questi dati direttamente dalla pagina "Setup"
-      dell'applicazione: verranno salvati nel browser e avranno la precedenza.
+   Progetto Firebase: sft-samsung-d0ce8 (configurazione pubblica dell'app web).
+   La sicurezza NON dipende da questi valori (sono pubblici per design) ma dalle
+   regole in firestore.rules / storage.rules.
    ========================================================================== */
 
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCDhkLv2I0PZWYSvHiM3K9y_ahSMniYMPg",
+  authDomain: "sft-samsung-d0ce8.firebaseapp.com",
+  projectId: "sft-samsung-d0ce8",
+  storageBucket: "sft-samsung-d0ce8.firebasestorage.app",
+  messagingSenderId: "924622018138",
+  appId: "1:924622018138:web:d2f956f37b911cc3852a63"
 };
 
 /* Endpoint opzionale per l'upload su Cloudflare R2 (Worker).

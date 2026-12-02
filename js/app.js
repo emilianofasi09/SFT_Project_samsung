@@ -475,6 +475,16 @@ async function handleFiles(fileList) {
       label.textContent = "errore";
       label.style.color = "#c02626";
       toast(`Caricamento di “${esc(file.name)}” non riuscito: ${esc(err.message)}`, "err", 6000);
+      const storageIssue = /storage|bucket|quota|blaze|permission|403|402|unauthorized/i.test(
+        `${err?.code || ""} ${err?.message || ""}`
+      );
+      if (storageIssue) {
+        toast(
+          "Storage non attivo (piano gratuito): carica il file su Google Drive e usa <b>Aggiungi link</b>.",
+          "warn",
+          9000
+        );
+      }
     }
   }
   suppressRender = false;
@@ -600,6 +610,19 @@ document.addEventListener("click", async (e) => {
 
       case "doc-download":
         await downloadDocument(el.dataset.id);
+        break;
+
+      case "doc-open": {
+        const link = state.documents.find((x) => x.id === el.dataset.id);
+        if (link?.url) {
+          window.open(link.url, "_blank", "noopener");
+          if (state.mode === "firebase") Store.logActivity("file", "ha aperto un materiale", link.name);
+        }
+        break;
+      }
+
+      case "new-link":
+        openLinkModal();
         break;
 
       case "doc-delete": {
@@ -779,6 +802,55 @@ function openReminderModal(id) {
           });
           closeModal();
           toast(r ? "Promemoria aggiornato" : "Promemoria aggiunto", "ok");
+        } catch (err) {
+          toast(esc(err.message), "err");
+        }
+      });
+    }
+  });
+}
+
+function openLinkModal() {
+  openModal({
+    title: "Aggiungi un materiale da link",
+    body: `
+      <form id="linkForm" class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="lUrl">Link del materiale</label>
+          <input class="input" type="url" id="lUrl" name="url" placeholder="https://drive.google.com/file/d/…" required>
+          <span class="field__hint">Google Drive, YouTube, Figma, Canva, GitHub… Condividi il file con “chiunque abbia il link”.</span>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="lName">Nome del materiale</label>
+          <input class="input" id="lName" name="name" placeholder="Es. Concept v2 — PDF">
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="lCat">Categoria</label>
+          <select class="select" id="lCat" name="category">
+            ${DOC_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="lDesc">Descrizione</label>
+          <textarea class="textarea" id="lDesc" name="description" rows="2" placeholder="A cosa serve, cosa contiene"></textarea>
+        </div>
+      </form>`,
+    footer: `
+      <button class="btn btn--ghost" type="button" data-close>Annulla</button>
+      <button class="btn btn--primary" type="button" data-role="save">Aggiungi all'archivio</button>`,
+    onMount(panel) {
+      const form = panel.querySelector("#linkForm");
+      panel.querySelector('[data-role="save"]').addEventListener("click", async () => {
+        const data = new FormData(form);
+        try {
+          await Store.saveDocumentLink({
+            url: data.get("url"),
+            name: data.get("name"),
+            category: data.get("category"),
+            description: data.get("description")
+          });
+          closeModal();
+          toast("Materiale aggiunto all'archivio", "ok");
         } catch (err) {
           toast(esc(err.message), "err");
         }

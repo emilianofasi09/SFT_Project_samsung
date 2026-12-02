@@ -12,7 +12,13 @@
       "**/.*",
       "**/node_modules/**",
       "README.md",
-      "avvio.sh"
+      "avvio.sh",
+      "server.py",
+      "firestore.rules",
+      "storage.rules",
+      "*firebase-adminsdk*.json",
+      "serviceAccount*.json",
+      "*-credentials.json"
     ],
     "headers": [
       {

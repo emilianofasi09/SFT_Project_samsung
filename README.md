@@ -5,6 +5,19 @@ Nasce per far lavorare serenamente 5 persone sullo stesso progetto: attività, m
 
 Solo **HTML, CSS e JavaScript puro** (moduli ES), nessun build step, nessuna dipendenza da installare. Già predisposta per **Firebase** (Auth + Firestore + Storage) e per **Cloudflare R2** come alternativa per i file.
 
+## Stato del collegamento
+
+| Voce | Stato |
+|---|---|
+| Progetto Firebase | `sft-samsung-d0ce8` |
+| App web registrata | `SFT Operative Platform` |
+| Auth Email/Password | attivo (ogni compagno crea il proprio account) |
+| Regole Firestore | pubblicate con la CLI (`firestore.rules`) |
+| Firestore | attivo, scritture verificate con un utente autenticato |
+| File | modalità **link** (Drive/YouTube/Figma): Storage richiede il piano Blaze |
+
+> La chiave di servizio usata per il setup (`*firebase-adminsdk*.json`) è esclusa da git, da Hosting e va **cancellata** dopo il setup: non serve all'applicazione.
+
 ---
 
 ## 1. Avvio in 10 secondi
@@ -30,7 +43,7 @@ Alla prima apertura la piattaforma funziona in **modalità locale**: i dati rest
 |---|---|
 | **Dashboard** | Avanzamento, attività in lavorazione, prossime scadenze, chi è online, ultime modifiche, countdown alla consegna |
 | **Attività** | Board Kanban (Idee → In corso → In revisione → Completato) con trascinamento, priorità, assegnatario, scadenza, ricerca e filtro per persona |
-| **Archivio** | Deposito materiali con drag & drop: concept, slide, video, prototipo, verbali, documenti amministrativi. Categorie, ricerca, download, eliminazione |
+| **Archivio** | Deposito materiali con drag & drop oppure come link (Drive, YouTube, Figma): concept, slide, video, prototipo, verbali, documenti amministrativi. Categorie, ricerca, apertura, eliminazione |
 | **Scadenze** | Promemoria raggruppati in In ritardo / Oggi / Questa settimana / Più avanti, con data, note e tipo (scadenza, consegna, riunione) |
 | **Team** | Presenza in tempo reale (chi è online e in quale sezione), ruoli, contributi di ciascuno (attività, file, azioni) |
 | **Registro** | Log automatico di ogni modifica: chi, cosa, quando. Filtrabile per utente e per tipo di azione |
@@ -72,20 +85,39 @@ Se cambi i nomi delle collezioni, aggiorna sia `js/store.js` sia le regole.
 
 ---
 
-## 4. Cloudflare R2 per i file (opzionale)
+## 4. Dove mettere i file (senza pagare)
 
-Se preferisci non usare Firebase Storage, i file possono andare su R2 tramite un Worker.
+**Firebase Storage richiede il piano Blaze** (carta di credito) per i progetti creati dopo settembre 2024: la quota resta gratuita (5 GB), ma l'attivazione richiede un metodo di pagamento. Non serve per il progetto: ci sono tre strade a costo zero.
 
-1. In Cloudflare crea un bucket R2 (es. `sft-materiali`).
-2. Crea un Worker con un endpoint `POST /upload` che riceve `multipart/form-data` con i campi `file`, `ownerUid`, `category`, salva l'oggetto su R2 e risponde:
+### A. Link su Google Drive — consigliata, zero configurazione
+
+Il team ha già Drive. Il flusso è:
+
+1. Il file (PDF, slide, video, zip) va su Google Drive, condivisione **“chiunque abbia il link”**.
+2. Nella piattaforma → **Archivio → Aggiungi link** → incolla l'URL, scegli categoria e nome.
+
+Su Firestore restano **nome, categoria, autore, data e URL**: chiunque apra la piattaforma vede il materiale, chi ha il link apre il file. Funziona su piano gratuito, con account separati e registro delle modifiche completo. YouTube e Figma funzionano allo stesso modo.
+
+### B. Cloudflare R2 — 10 GB gratis
+
+R2 dà 10 GB/mese e traffico in uscita gratuito, ma l'attivazione passa da un checkout con metodo di pagamento. Se lo attivi:
+
+1. Crea un bucket R2 (es. `sft-materiali`).
+2. Crea un Worker con un endpoint `POST /upload` che riceve `multipart/form-data` (`file`, `ownerUid`, `category`) e risponde:
 
 ```json
 { "url": "https://tuo-dominio/file.pdf", "key": "2026/file.pdf" }
 ```
 
-3. Nella piattaforma → **Setup → Endpoint Cloudflare** incolla l'URL del Worker e salva.
+3. Nella piattaforma → **Setup → Endpoint Cloudflare** incolla l'URL e salva.
 
-Se il campo è vuoto, i file vanno su **Firebase Storage** (comportamento predefinito). In modalità locale i file restano su questo dispositivo in IndexedDB (fino a 80 MB per file).
+Da quel momento i file vanno su R2 invece che su Firebase Storage.
+
+### C. Modalità locale
+
+Senza Firebase i file restano su questo dispositivo in IndexedDB (fino a 80 MB per file): utile per provare, non per condividere.
+
+> L'upload diretto in Firebase Storage continua a funzionare se in futuro attivate Blaze: la piattaforma lo usa automaticamente quando l'endpoint Cloudflare è vuoto.
 
 ---
 
