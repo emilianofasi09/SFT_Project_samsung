@@ -15,6 +15,7 @@ Solo **HTML, CSS e JavaScript puro** (moduli ES), nessun build step, nessuna dip
 | Regole Firestore | pubblicate con la CLI (`firestore.rules`) |
 | Firestore | attivo, scritture verificate con un utente autenticato |
 | File | modalità **link** (Drive/YouTube/Figma): Storage richiede il piano Blaze |
+| Sito online | <https://sft-samsung-d0ce8.web.app> (Firebase Hosting, piano gratuito) |
 
 > La chiave di servizio usata per il setup (`*firebase-adminsdk*.json`) è esclusa da git, da Hosting e va **cancellata** dopo il setup: non serve all'applicazione.
 
@@ -151,14 +152,21 @@ Senza Firebase i file restano su questo dispositivo in IndexedDB (fino a 80 MB p
 
 ## 5. Pubblicare su Firebase Hosting
 
+Il sito è già pubblicato su **<https://sft-samsung-d0ce8.web.app>** (hosting gratuito, senza carta). Per aggiornarlo dopo una modifica:
+
 ```bash
-npm i -g firebase-tools
-firebase login
-firebase use --add          # scegli il tuo progetto
-firebase deploy --only firestore:rules,storage,hosting
+npx firebase-tools deploy --only hosting --project sft-samsung-d0ce8
 ```
 
-`firebase.json` è già configurato: `public` è la radice del progetto e vengono ignorati `firebase.json`, i file nascosti e il README.
+Per le regole del database:
+
+```bash
+npx firebase-tools deploy --only firestore:rules --project sft-samsung-d0ce8
+```
+
+`firebase.json` è già configurato: `public` è la radice del progetto, mentre `firebase.json`, i file nascosti, il README, `server.py`, le regole e le **chiavi di servizio** (`*firebase-adminsdk*.json`) sono esclusi dall'upload.
+
+> Se cambi dominio, aggiungi la nuova origine in **Google Cloud → Credenziali → Client OAuth → Origini JavaScript autorizzate**, altrimenti l'upload su Drive risponde `origin_mismatch`. Le email di invito usano automaticamente il dominio da cui si apre la piattaforma.
 
 ---
 
