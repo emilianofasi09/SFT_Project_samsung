@@ -803,25 +803,6 @@ document.addEventListener("click", async (e) => {
 
   try {
     switch (action) {
-      case "play-intro-video":
-        openModal({
-          title: "Presentazione della piattaforma",
-          body: `
-            <video class="video-player" id="introVideo" controls autoplay playsinline
-                   src="assets/video-presentazione.mp4"></video>
-            <p class="muted small" style="margin-top:12px">Un minuto per vedere come funziona: dashboard, board delle attività, archivio materiali, scadenze, team, registro e scheda progetto.</p>`,
-          footer: `<button class="btn btn--ghost" type="button" data-close>Chiudi</button>`,
-          onMount(panel) {
-            panel.querySelector(".modal__panel")?.classList.add("modal__panel--video");
-          },
-          onClose() {
-            const v = document.getElementById("introVideo");
-            if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
-            document.querySelector(".modal__panel")?.classList.remove("modal__panel--video");
-          }
-        });
-        break;
-
       case "go":
         closeMobileNav();
         go(el.dataset.view);
