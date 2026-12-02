@@ -424,7 +424,8 @@ function driveUploadCard(state) {
 
       ${!configured
         ? `<p class="muted small" style="line-height:1.55;background:#f8fafc;border:1px solid #eef1f7;border-radius:10px;padding:10px 12px">
-            Manca il <b>Client ID OAuth</b> di Google: si crea una volta sola in Google Cloud (istruzioni nella sezione <b>Setup</b>) e va incollato in <span class="mono">js/firebase-config.js</span>.
+            Manca il <b>Client ID OAuth</b> di Google: si crea una volta sola in Google Cloud (istruzioni nella sezione <b>Setup</b>) e va incollato in <span class="mono">js/firebase-config.js</span>.<br>
+            Se l'hai appena aggiunto, <b>ricarica la pagina</b> con <span class="mono">Cmd+Shift+R</span>: il browser tiene in memoria la versione precedente del file.
           </p>`
         : ""}
 

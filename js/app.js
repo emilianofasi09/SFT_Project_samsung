@@ -520,7 +520,11 @@ async function handleFiles(fileList) {
 async function handleDriveFiles(fileList) {
   const files = Array.from(fileList);
   if (!driveConfigured()) {
-    toast("Manca il Client ID Google: crealo da Google Cloud e incollalo in firebase-config.js (vedi Setup).", "err", 7000);
+    toast(
+      "Questa pagina ha una versione vecchia della configurazione: ricarica con Cmd+Shift+R. Se il Client ID manca davvero, vedi Setup → Upload diretto su Google Drive.",
+      "err",
+      8000
+    );
     return;
   }
   const folderId = folderIdFromUrl(state.project?.driveFolderUrl || "");
