@@ -24,7 +24,7 @@ export function hueOf(str = "") {
 }
 export function avatar(name, size = "") {
   const cls = "av" + (size ? ` av--${size}` : "");
-  return `<span class="${cls}" style="background:hsl(${hueOf(name)} 62% 46%)" title="${esc(name)}">${esc(initials(name))}</span>`;
+  return `<span class="${cls}" title="${esc(name)}">${esc(initials(name))}</span>`;
 }
 
 /* ------------------------------ date e numeri ------------------------------ */
@@ -175,7 +175,7 @@ export function confirmDialog({
     };
     openModal({
       title,
-      body: `<p class="muted" style="font-size:13.4px;line-height:1.55">${message}</p>`,
+      body: `<p class="muted">${message}</p>`,
       footer: `<button class="btn btn--ghost" data-cancel>Annulla</button>
                <button class="btn ${danger ? "btn--danger" : "btn--primary"}" data-ok>${esc(confirmLabel)}</button>`,
       onClose: () => done(false),

@@ -6,7 +6,9 @@
 <title>SFT Operative Platform · Solve for Tomorrow</title>
 <meta name="description" content="Piattaforma gestionale di squadra per il progetto Samsung Solve for Tomorrow — tecnologie per l'inclusione.">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231836a8'/%3E%3Cpath d='M32 12l5.6 12.4L51 26l-9.6 9 2.4 13L32 41.6 20.2 48l2.4-13L13 26l13.4-1.6z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="preload" href="fonts/albert-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232a3cff'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-size='24' font-weight='700' letter-spacing='-1' fill='%23fff'%3ESFT%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -74,6 +76,8 @@
     </div>
   </aside>
 
+  <div class="scrim" id="scrim"></div>
+
   <main class="main">
     <header class="topbar">
       <div class="topbar__title">
@@ -84,7 +88,7 @@
         <button class="pill" id="onlinePill" data-action="go-team">
           <span class="dot dot--online"></span><span id="onlineCount">0 online</span>
         </button>
-        <button class="iconbtn" id="menuBtn" aria-label="Menu">
+        <button class="iconbtn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
@@ -116,11 +120,11 @@
   if (location.protocol === "file:") {
     document.getElementById("boot").innerHTML =
       '<div class="boot__mark">SFT</div>' +
-      '<p class="boot__text" style="max-width:440px;text-align:center;line-height:1.7">' +
+      '<p class="boot__text">' +
       "Per avviare la piattaforma serve un piccolo server locale.<br>" +
       "Apri il Terminale nella cartella del progetto e lancia:<br><br>" +
-      '<span style="color:#fff;font-family:ui-monospace,Menlo,monospace">python3 -m http.server 5173</span><br><br>' +
-      'poi visita <span style="color:#fff;font-family:ui-monospace,Menlo,monospace">http://localhost:5173</span>' +
+      '<span class="mono">python3 -m http.server 5173</span><br><br>' +
+      'poi visita <span class="mono">http://localhost:5173</span>' +
       "</p>";
   }
 </script>
