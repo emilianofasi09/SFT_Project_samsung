@@ -1226,6 +1226,55 @@ document.addEventListener(
   true
 );
 
+/* ------------------------------------------------------------------ tema */
+const LS_THEME = "sft.theme.v1";
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+function themePreference() {
+  try {
+    return localStorage.getItem(LS_THEME) || "auto";
+  } catch (_) {
+    return "auto";
+  }
+}
+
+function applyTheme(pref = themePreference()) {
+  const resolved = pref === "auto" ? (darkQuery?.matches ? "dark" : "light") : pref;
+  document.documentElement.dataset.theme = resolved;
+  document.querySelectorAll("[data-theme-set]").forEach((btn) => {
+    const on = btn.dataset.themeSet === pref;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === "dark" ? "#0a0f1e" : "#1428A0";
+}
+
+function setTheme(pref) {
+  try {
+    localStorage.setItem(LS_THEME, pref);
+  } catch (_) {
+    /* storage non disponibile: il tema vale per questa sessione */
+  }
+  applyTheme(pref);
+  const label = pref === "auto" ? "Tema automatico (come il sistema)" : pref === "dark" ? "Tema scuro attivo" : "Tema chiaro attivo";
+  toast(label, "ok", 2000);
+}
+
+document.querySelectorAll("[data-theme-set]").forEach((btn) => {
+  btn.addEventListener("click", () => setTheme(btn.dataset.themeSet));
+});
+
+if (darkQuery) {
+  const onSystemChange = () => {
+    if (themePreference() === "auto") applyTheme("auto");
+  };
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSystemChange);
+  else if (darkQuery.addListener) darkQuery.addListener(onSystemChange);
+}
+
+applyTheme();
+
 /* ------------------------------------------------------------------ start */
 onChange(() => render());
 
