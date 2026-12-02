@@ -1,9 +1,8 @@
 /* =============================================================================
    SFONDO DINAMICO — piccole scritte che fluttuano
    -----------------------------------------------------------------------------
-   Canvas a tutta finestra, puramente decorativo: si alternano il wordmark
-   Samsung (assets/samsung-wordmark.svg) e la scritta "Fasi&Dani", piccoli,
-   in posizioni casuali. Un solo elemento per cella, quindi non si sovrappongono.
+   Canvas a tutta finestra, puramente decorativo: il wordmark Samsung
+   (assets/samsung-wordmark.svg) scorre in piccolo in posizioni casuali.
    Non intercetta i clic, si ferma quando la scheda non è visibile e resta
    fermo per chi ha attivato "riduci movimento".
    ========================================================================== */
@@ -83,15 +82,13 @@ function start(cv) {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (items.length >= target + cols) break;
-        const isText = items.length % 2 === 1;
         items.push({
           x: cw * c + Math.random() * cw,
           y: ch * r + Math.random() * ch,
           vx: (Math.random() - 0.5) * 0.2,
           vy: (Math.random() - 0.5) * 0.2,
-          kind: isText ? "text" : "mark",
-          size: isText ? 13 + Math.random() * 5 : 44 + Math.random() * 42,
-          rot: (Math.random() - 0.5) * (isText ? 0.3 : 0.55),
+          size: 44 + Math.random() * 42,
+          rot: (Math.random() - 0.5) * 0.55,
           rotV: (Math.random() - 0.5) * 0.00022,
           bob: Math.random() * Math.PI * 2,
           alpha: 0.55 + Math.random() * 0.45
@@ -102,31 +99,20 @@ function start(cv) {
 
   function draw(time) {
     ctx.clearRect(0, 0, W, H);
-    if (!logoReady && !items.length) return;
+    if (!logoReady) return;
 
     const dark = isDark();
-    const src = logoReady ? (dark && silhouette) || logo : null;
+    const src = (dark && silhouette) || logo;
     const baseAlpha = dark ? 0.3 : 0.22;
 
     for (const it of items) {
+      const s = it.size;
+      const h = s * aspect;
       ctx.save();
       ctx.translate(it.x, it.y);
       ctx.rotate(it.rot);
-
-      if (it.kind === "text") {
-        ctx.globalAlpha = baseAlpha * it.alpha * 1.15;
-        ctx.font = '500 ' + it.size.toFixed(1) + 'px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = dark ? "#d8dfff" : "#111827";
-        ctx.fillText("Fasi&Dani", 0, 0);
-      } else if (src) {
-        const s = it.size;
-        const h = s * aspect;
-        ctx.globalAlpha = baseAlpha * it.alpha;
-        ctx.drawImage(src, -s / 2, -h / 2, s, h);
-      }
-
+      ctx.globalAlpha = baseAlpha * it.alpha;
+      ctx.drawImage(src, -s / 2, -h / 2, s, h);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -138,7 +124,7 @@ function start(cv) {
       it.y += it.vy + Math.sin(time * 0.0004 + it.bob) * 0.05;
       it.rot += it.rotV;
 
-      const m = it.kind === "text" ? it.size * 6 : it.size;
+      const m = it.size;
       if (it.x < -m) it.x = W + m;
       if (it.x > W + m) it.x = -m;
       if (it.y < -m) it.y = H + m;
