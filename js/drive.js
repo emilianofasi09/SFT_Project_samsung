@@ -84,6 +84,42 @@ async function ensureToken() {
   return connect();
 }
 
+/* Cartelle visibili all'account collegato: servono al pulsante "Scegli la
+   cartella da Drive", così non si deve incollare nessun link. */
+export async function listFolders(query = "") {
+  const token = await ensureToken();
+  const clauses = ["mimeType='application/vnd.google-apps.folder'", "trashed=false"];
+  const clean = String(query || "").replace(/['\\]/g, " ").trim();
+  if (clean) clauses.push(`name contains '${clean}'`);
+
+  const params = new URLSearchParams({
+    q: clauses.join(" and "),
+    fields: "files(id,name,webViewLink)",
+    pageSize: "100",
+    orderBy: "modifiedTime desc",
+    supportsAllDrives: "true",
+    includeItemsFromAllDrives: "true"
+  });
+
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (res.status === 401) {
+    accessToken = null;
+    tokenExpiry = 0;
+  }
+  if (!res.ok) {
+    let message = `Drive ha risposto ${res.status}.`;
+    try {
+      const json = await res.json();
+      if (json.error?.message) message = json.error.message;
+    } catch {}
+    throw new Error(message);
+  }
+  const json = await res.json();
+  return json.files || [];
+}
+
 export async function uploadFile(file, folderId, onProgress) {
   if (!folderId) throw new Error("Salva prima il link della cartella Drive.");
   const token = await ensureToken();

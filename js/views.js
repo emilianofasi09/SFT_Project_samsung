@@ -423,14 +423,22 @@ function driveUploadCard(state) {
       <span class="tag ${configured && folderId ? "tag--teal" : "tag--amber"}">${esc(status)}</span>
     </div>
     <div class="card__body rows">
-      <div class="row row--end">
-        <div class="field field--grow">
-          <label class="field__label" for="driveFolder">Link della cartella Drive del team</label>
-          <input class="input" id="driveFolder" value="${esc(folderUrl)}" placeholder="https://drive.google.com/drive/folders/…">
-        </div>
-        <button class="btn" type="button" data-action="save-drive-folder">Salva cartella</button>
-        <button class="btn" type="button" data-action="connect-drive">Collega Google</button>
+      <div class="row">
+        <button class="btn btn--primary" type="button" data-action="choose-drive-folder">Scegli la cartella da Drive</button>
+        <button class="btn" type="button" data-action="open-drive-folder"${folderId ? "" : " disabled"}>Apri la cartella</button>
+        <button class="btn btn--ghost" type="button" data-action="connect-drive">Collega Google</button>
+        <span class="muted small">${folderId ? "Cartella impostata ✓" : "Nessuna cartella impostata"}</span>
       </div>
+
+      <details>
+        <summary class="muted small">Oppure incolla il link della cartella</summary>
+        <div class="row row--end" style="margin-top:10px">
+          <div class="field field--grow">
+            <input class="input" id="driveFolder" value="${esc(folderUrl)}" placeholder="https://drive.google.com/drive/folders/…">
+          </div>
+          <button class="btn" type="button" data-action="save-drive-folder">Salva link</button>
+        </div>
+      </details>
 
       <label class="dropzone" id="driveDrop">
         <div class="dropzone__icon">${ICONS.upload}</div>

@@ -12,6 +12,8 @@ import {
   uploadFile as driveUploadFile,
   folderIdFromUrl,
   connect as driveConnect,
+  listFolders as driveListFolders,
+  isConnected as driveIsConnected,
   isConfigured as driveConfigured
 } from "./drive.js";
 
@@ -680,6 +682,65 @@ async function handleFiles(fileList) {
   if (files.length) toast("Materiale aggiunto all'archivio", "ok");
 }
 
+/* Sceglie la cartella del team dall'elenco del Drive collegato: nessun link
+   da copiare. La finestra di Google va aperta dentro il click dell'utente,
+   per questo la connessione avviene prima di aprire la modale. */
+function openDriveFolderPicker() {
+  openModal({
+    title: "Scegli la cartella Drive del team",
+    body: `
+      <p class="muted small">Sono le cartelle del tuo Google Drive: scegline una e diventa la cartella del team.</p>
+      <input class="input" id="driveFolderSearch" placeholder="Cerca per nome…" autocomplete="off">
+      <div id="driveFolderList" style="display:grid;gap:6px;max-height:44vh;overflow:auto;margin-top:12px"></div>`,
+    footer: `<button class="btn btn--ghost" type="button" data-close>Annulla</button>`,
+    onMount(panel) {
+      const list = panel.querySelector("#driveFolderList");
+      const search = panel.querySelector("#driveFolderSearch");
+      let folders = [];
+
+      const paint = () => {
+        const q = search.value.trim().toLowerCase();
+        const rows = folders.filter((f) => !q || f.name.toLowerCase().includes(q));
+        list.innerHTML = rows.length
+          ? rows
+              .map(
+                (f) => `<button class="btn btn--ghost" type="button" style="justify-content:flex-start;width:100%"
+                  data-pick-folder="${esc(f.id)}"
+                  data-pick-url="${esc(f.webViewLink || `https://drive.google.com/drive/folders/${f.id}`)}">${esc(f.name)}</button>`
+              )
+              .join("")
+          : `<p class="muted small">Nessuna cartella trovata.</p>`;
+      };
+
+      search.addEventListener("input", paint);
+
+      list.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-pick-folder]");
+        if (!btn) return;
+        try {
+          await Store.saveProject({ driveFolderUrl: btn.dataset.pickUrl });
+        } catch (err) {
+          toast(`Cartella non salvata: ${esc(err.message)}`, "err", 7000);
+          return;
+        }
+        closeModal();
+        toast("Cartella del team impostata", "ok");
+        render({ force: true });
+      });
+
+      list.innerHTML = `<p class="muted small">Carico le cartelle…</p>`;
+      driveListFolders()
+        .then((found) => {
+          folders = found;
+          paint();
+        })
+        .catch((err) => {
+          list.innerHTML = `<p class="note">${esc(err.message)}</p>`;
+        });
+    }
+  });
+}
+
 async function handleDriveFiles(fileList) {
   const files = Array.from(fileList);
   if (!driveConfigured()) {
@@ -884,6 +945,29 @@ document.addEventListener("click", async (e) => {
         await Store.saveProject({ driveFolderUrl: url });
         toast("Cartella Drive salvata", "ok");
         render({ force: true });
+        break;
+      }
+
+      case "choose-drive-folder":
+        try {
+          if (!driveConfigured()) {
+            toast("Manca il Client ID Google Drive: vedi Setup.", "warn", 6000);
+            break;
+          }
+          if (!driveIsConnected()) await driveConnect();
+          openDriveFolderPicker();
+        } catch (err) {
+          toast(esc(err.message), "err", 8000);
+        }
+        break;
+
+      case "open-drive-folder": {
+        const url = state.project?.driveFolderUrl || "";
+        if (!folderIdFromUrl(url)) {
+          toast("Nessuna cartella impostata: usa “Scegli la cartella da Drive”.", "warn", 5000);
+          break;
+        }
+        window.open(url, "_blank", "noopener");
         break;
       }
 
