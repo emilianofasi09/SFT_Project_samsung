@@ -6,9 +6,29 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    /* dati del membro che sta facendo la richiesta */
+    function me() {
+      return get(/databases/$(database)/documents/members/$(request.auth.uid)).data;
+    }
+
+    function isLeader() {
+      return ok() && me().role == 'Team leader';
+    }
+
+    /* il leader invita sempre; gli altri solo se il leader li ha autorizzati */
+    function mayInvite() {
+      return ok() && (isLeader() || me().canInvite == true);
+    }
+
     match /members/{uid} {
       allow read: if ok();
-      allow create, update: if ok() && request.auth.uid == uid;
+      allow create: if ok() && request.auth.uid == uid;
+      allow update: if ok() && (
+        isLeader() ||
+        (request.auth.uid == uid
+          && request.resource.data.get('role', '') == resource.data.get('role', '')
+          && request.resource.data.get('canInvite', false) == resource.data.get('canInvite', false))
+      );
       allow delete: if false;
     }
 
@@ -19,9 +39,7 @@ service cloud.firestore {
 
     match /invites/{id} {
       allow read: if ok();
-      allow create: if ok();
-      allow update: if ok();
-      allow delete: if ok();
+      allow create, update, delete: if mayInvite();
     }
 
     match /tasks/{id} {

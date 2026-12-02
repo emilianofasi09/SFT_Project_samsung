@@ -15,6 +15,26 @@ export function isOnline(p) {
   return Boolean(p && p.online && Date.now() - (p.lastSeen || 0) < DEFAULTS.onlineWindowMs);
 }
 
+/* Ultimo accesso di un componente: online adesso oppure quanto tempo fa. */
+export function lastSeenLabel(online, lastSeen) {
+  if (online) return "Online ora";
+  if (!lastSeen) return "Non ancora entrato";
+  const diff = Date.now() - new Date(lastSeen).getTime();
+  if (diff < 60000) return "Visto meno di un minuto fa";
+  return `Ultimo accesso ${relTime(lastSeen)}`;
+}
+
+/* Chi può gestire gli inviti: il team leader o chi ha ricevuto la sua autorizzazione. */
+export function isTeamLeader(state) {
+  const me = (state.members || []).find((m) => m.uid === state.user?.uid) || {};
+  return (me.role || state.user?.role || "") === "Team leader";
+}
+
+export function canInviteMembers(state) {
+  const me = (state.members || []).find((m) => m.uid === state.user?.uid) || {};
+  return isTeamLeader(state) || me.canInvite === true;
+}
+
 export function onlineMembers(state) {
   return state.presence
     .filter(isOnline)
@@ -562,6 +582,7 @@ export function renderTeam(state) {
   const onlineIds = new Set(online.map((p) => p.uid));
   const members = state.members || [];
   const pendingInvites = (state.invites || []).filter((i) => i.status !== "joined");
+  const mayInvite = canInviteMembers(state);
 
   return `
   <section class="card">
@@ -569,9 +590,11 @@ export function renderTeam(state) {
       <h3>Chi sta lavorando</h3>
       <div class="row">
         <span class="tag tag--green">${online.length} online</span>
-        <button class="btn btn--sm" type="button" data-action="add-member">
-          ${ICONS.plus} ${state.mode === "firebase" ? "Invita compagno" : "Aggiungi compagno"}
-        </button>
+        ${canInviteMembers(state)
+          ? `<button class="btn btn--sm" type="button" data-action="add-member">
+               ${ICONS.plus} ${state.mode === "firebase" ? "Invita compagno" : "Aggiungi compagno"}
+             </button>`
+          : `<span class="tag tag--ghost" title="Può invitare solo il team leader, o chi da lui autorizzato">inviti riservati al leader</span>`}
       </div>
     </div>
     <div class="card__body">
@@ -603,7 +626,7 @@ export function renderTeam(state) {
         </div>
         <div class="card__body card__body--flush">
           ${pendingInvites.length
-            ? pendingInvites.map(inviteRow).join("")
+            ? pendingInvites.map((inv) => inviteRow(inv, mayInvite)).join("")
             : `<div class="card__body"><p class="muted small">Nessun invito in attesa. Usa <b>Invita compagno</b> per aggiungere un componente: riceverà il nome e il ruolo che hai scelto e al primo accesso imposterà lui la password.</p></div>`}
         </div>
         <div class="card__foot">
@@ -620,7 +643,7 @@ export function renderTeam(state) {
     : ""}`;
 }
 
-function inviteRow(inv) {
+function inviteRow(inv, canManage = true) {
   return `<div class="doc">
     <span class="doc__icon doc__icon--doc">MAIL</span>
     <div class="doc__main">
@@ -632,14 +655,18 @@ function inviteRow(inv) {
         <span>invitato da ${esc(inv.createdByName || "—")}</span>
       </div>
     </div>
-    <div class="doc__actions">
-      <button class="iconbtn" type="button" data-action="copy-invite" data-id="${esc(inv.id)}" title="Copia messaggio di invito">${COPY_ICON}</button>
-      <button class="iconbtn" type="button" data-action="delete-invite" data-id="${esc(inv.id)}" title="Elimina invito">${ICONS.trash}</button>
-    </div>
+    ${canManage
+      ? `<div class="doc__actions">
+           <button class="iconbtn" type="button" data-action="copy-invite" data-id="${esc(inv.id)}" title="Copia messaggio di invito">${COPY_ICON}</button>
+           <button class="iconbtn" type="button" data-action="delete-invite" data-id="${esc(inv.id)}" title="Elimina invito">${ICONS.trash}</button>
+         </div>`
+      : ""}
   </div>`;
 }
 
 function memberCard(state, m, online) {
+  const presence = (state.presence || []).find((p) => p.uid === m.uid) || null;
+  const lastSeen = presence?.lastSeen || null;
   const tasks = (state.tasks || []).filter((t) => t.assignee === m.uid);
   const done = tasks.filter((t) => t.status === "fatto").length;
   const docs = (state.documents || []).filter((d) => d.uploadedBy === m.uid).length;
@@ -651,12 +678,12 @@ function memberCard(state, m, online) {
       ${avatar(m.name, "lg")}
       <div class="member__id">
         <div class="member__name">${esc(m.name)}${isMe ? ` <span class="tag tag--brand">tu</span>` : ""}</div>
-        <div class="member__role">${esc(m.role || "Membro del team")}</div>
+        <div class="member__role">${esc(m.role || "Membro del team")}${m.canInvite ? ` <span class="tag tag--brand">può invitare</span>` : ""}</div>
       </div>
     </div>
     <div class="member__state">
       <span class="dot ${online ? "dot--online" : "dot--offline"}"></span>
-      ${online ? "Online ora" : "Offline"}
+      <span title="${lastSeen ? esc(fmtDateTime(lastSeen)) : ""}">${esc(lastSeenLabel(online, lastSeen))}</span>
       ${m.email ? `<span class="muted small">${esc(m.email)}</span>` : ""}
     </div>
     <div class="stats-mini">
@@ -665,6 +692,14 @@ function memberCard(state, m, online) {
       <div><b>${docs}</b><span>file</span></div>
     </div>
     <div class="muted small">${acts === 1 ? "1 azione registrata" : `${acts} azioni registrate`}</div>
+    ${
+      isTeamLeader(state) && !isMe && m.role !== "Team leader"
+        ? `<label class="perm">
+             <input type="checkbox" data-can-invite="${esc(m.uid)}" ${m.canInvite ? "checked" : ""}>
+             <span>Può invitare nuovi compagni</span>
+           </label>`
+        : ""
+    }
   </article>`;
 }
 
@@ -832,11 +867,21 @@ export function renderSetup(state) {
 service cloud.firestore {
   match /databases/{database}/documents {
     function ok() { return request.auth != null; }
+    function me() { return get(/databases/\$(database)/documents/members/\$(request.auth.uid)).data; }
+    function isLeader() { return ok() && me().role == 'Team leader'; }
+    function mayInvite() { return ok() && (isLeader() || me().canInvite == true); }
 
     match /members/{uid} {
       allow read: if ok();
-      allow create, update: if ok() && request.auth.uid == uid;
+      allow create: if ok() && request.auth.uid == uid;
+      allow update: if ok() && (isLeader() || (request.auth.uid == uid
+        && request.resource.data.get('role', '') == resource.data.get('role', '')
+        && request.resource.data.get('canInvite', false) == resource.data.get('canInvite', false)));
       allow delete: if false;
+    }
+    match /invites/{id} {
+      allow read: if ok();
+      allow create, update, delete: if mayInvite();
     }
     match /presence/{uid} {
       allow read: if ok();

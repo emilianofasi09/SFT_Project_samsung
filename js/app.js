@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
-import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers } from "./views.js";
+import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
@@ -44,6 +44,9 @@ const ROLES = [
 let currentView = "dashboard";
 let suppressRender = false;
 let pendingRender = false;
+/* Testo scritto nei campi e non ancora salvato: serve a non perderlo quando la
+   vista viene ridisegnata da un aggiornamento in tempo reale. */
+const draftFields = new Map();
 
 /* ------------------------------------------------------------------ router */
 function readHash() {
@@ -99,6 +102,9 @@ function render({ force = false, refocus = "" } = {}) {
   }
   pendingRender = false;
 
+  const activeEl = document.activeElement;
+  const activeId = activeEl && viewRoot.contains(activeEl) ? activeEl.id : "";
+
   const view = VIEWS[currentView] ? currentView : "dashboard";
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
@@ -115,6 +121,7 @@ function render({ force = false, refocus = "" } = {}) {
   shownView = view;
   viewRoot.innerHTML = renderView(view, state, filters);
   bindView(view);
+  restoreDraft(activeId);
 
   if (refocus) {
     const el = document.getElementById(refocus);
@@ -125,6 +132,44 @@ function render({ force = false, refocus = "" } = {}) {
       el.value = val;
     }
   }
+}
+
+/* Rimette nei campi il testo non ancora salvato e riporta il cursore dove era. */
+function restoreDraft(activeId = "") {
+  const stale = [];
+  draftFields.forEach((value, id) => {
+    const el = document.getElementById(id);
+    if (!el || !viewRoot.contains(el)) {
+      stale.push(id);
+      return;
+    }
+    if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(value);
+    else if (el.value !== value) el.value = value;
+  });
+  stale.forEach((id) => draftFields.delete(id));
+
+  if (activeId) {
+    const el = document.getElementById(activeId);
+    if (el && typeof el.focus === "function") {
+      el.focus();
+      try {
+        if (typeof el.selectionStart === "number" && typeof el.value === "string") {
+          el.setSelectionRange(el.value.length, el.value.length);
+        }
+      } catch (_) {
+        /* alcuni tipi di input (date, number) non supportano il cursore */
+      }
+    }
+  }
+}
+
+/* Dimentica le bozze di un form dopo che sono state salvate davvero. */
+function clearDraft(scope) {
+  if (!scope) return;
+  Array.from(draftFields.keys()).forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || scope.contains(el)) draftFields.delete(id);
+  });
 }
 
 function renderSidebar() {
@@ -214,7 +259,7 @@ function renderAuth() {
   authEl.innerHTML = `
   <header class="land__bar is-top">
     <div class="brand">
-      <div class="brand__mark">SFT</div>
+      <img class="brand__mark" src="assets/sft-logo.png" alt="Solve for Tomorrow">
       <div class="brand__text"><strong>Operative Platform</strong><span>Solve for Tomorrow</span></div>
     </div>
     <button class="btn btn--sm btn--primary" type="button" data-land-top>Entra</button>
@@ -715,6 +760,7 @@ function bindProgetto() {
     };
     try {
       await Store.saveProject(patch);
+      clearDraft(form);
       toast("Scheda progetto salvata", "ok");
       render({ force: true });
     } catch (err) {
@@ -865,6 +911,10 @@ document.addEventListener("click", async (e) => {
       }
 
       case "add-member":
+        if (!canInviteMembers(state)) {
+          toast("Gli inviti li gestisce il team leader: chiedi a lui di autorizzarti.", "warn", 6000);
+          break;
+        }
         if (state.mode === "firebase") openInviteModal();
         else openMemberModal();
         break;
@@ -1289,6 +1339,89 @@ document.querySelectorAll(".nav__item").forEach((btn) => {
 document.addEventListener("focusout", () => {
   if (pendingRender) setTimeout(() => render({ force: true }), 0);
 });
+
+/* Registra quello che si sta scrivendo, così sopravvive a un nuovo render. */
+document.addEventListener(
+  "input",
+  (e) => {
+    const el = e.target;
+    if (!el || !el.id || !viewRoot.contains(el)) return;
+    draftFields.set(el.id, el.type === "checkbox" ? el.checked : el.value);
+  },
+  true
+);
+
+document.addEventListener(
+  "change",
+  (e) => {
+    const el = e.target;
+    if (!el || !el.id || !viewRoot.contains(el)) return;
+    draftFields.set(el.id, el.type === "checkbox" ? el.checked : el.value);
+  },
+  true
+);
+
+/* Il team leader concede o toglie il permesso di invitare. */
+document.addEventListener("change", async (e) => {
+  const box = e.target?.closest?.("[data-can-invite]");
+  if (!box) return;
+  try {
+    await Store.setCanInvite(box.dataset.canInvite, box.checked);
+    toast(box.checked ? "Ora può invitare nuovi compagni" : "Permesso di invito rimosso", "ok", 3500);
+  } catch (err) {
+    toast(esc(err.message), "err", 6000);
+  }
+  render({ force: true });
+});
+
+/* ------------------------------------------------------------------ tema */
+const LS_THEME = "sft.theme.v1";
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+function themePreference() {
+  try {
+    return localStorage.getItem(LS_THEME) || "auto";
+  } catch (_) {
+    return "auto";
+  }
+}
+
+function applyTheme(pref = themePreference()) {
+  const resolved = pref === "auto" ? (darkQuery?.matches ? "dark" : "light") : pref;
+  document.documentElement.dataset.theme = resolved;
+  document.querySelectorAll("[data-theme-set]").forEach((btn) => {
+    const on = btn.dataset.themeSet === pref;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === "dark" ? "#000000" : "#ffffff";
+}
+
+function setTheme(pref) {
+  try {
+    localStorage.setItem(LS_THEME, pref);
+  } catch (_) {
+    /* storage non disponibile: il tema vale per questa sessione */
+  }
+  applyTheme(pref);
+  const label = pref === "auto" ? "Tema automatico (come il sistema)" : pref === "dark" ? "Tema scuro attivo" : "Tema chiaro attivo";
+  toast(label, "ok", 2000);
+}
+
+document.querySelectorAll("[data-theme-set]").forEach((btn) => {
+  btn.addEventListener("click", () => setTheme(btn.dataset.themeSet));
+});
+
+if (darkQuery) {
+  const onSystemChange = () => {
+    if (themePreference() === "auto") applyTheme("auto");
+  };
+  if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSystemChange);
+  else if (darkQuery.addListener) darkQuery.addListener(onSystemChange);
+}
+
+applyTheme();
 
 /* ------------------------------------------------------------------ start */
 onChange(() => render());

@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SFT Operative Platform · Solve for Tomorrow</title>
 <meta name="description" content="Piattaforma gestionale di squadra per il progetto Samsung Solve for Tomorrow — tecnologie per l'inclusione.">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<script>
+  /* applica il tema prima del primo disegno, per evitare il lampo bianco */
+  try {
+    var _p = localStorage.getItem("sft.theme.v1") || "auto";
+    document.documentElement.dataset.theme =
+      _p === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : _p;
+  } catch (e) {}
+</script>
 <meta name="theme-color" content="#ffffff">
 <link rel="preload" href="fonts/albert-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232a3cff'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-size='24' font-weight='700' letter-spacing='-1' fill='%23fff'%3ESFT%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="assets/sft-logo.png">
+<link rel="apple-touch-icon" href="assets/sft-logo.png">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -28,7 +37,7 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand__mark">SFT</div>
+      <img class="brand__mark" src="assets/sft-logo.png" alt="Solve for Tomorrow">
       <div class="brand__text">
         <strong>Operative Platform</strong>
         <span>Solve for Tomorrow</span>
@@ -70,6 +79,11 @@
       </button>
     </nav>
 
+    <div class="lockup" aria-label="Samsung · Solve for Tomorrow">
+      <img class="lockup__samsung" src="assets/samsung-wordmark.svg" alt="Samsung">
+      <span class="lockup__sft">Solve for Tomorrow</span>
+    </div>
+
     <div class="sidebar__foot">
       <div class="mode" id="modeBadge"></div>
       <div class="side-user" id="sideUser"></div>
@@ -85,6 +99,17 @@
         <p id="viewSub">Panoramica del progetto</p>
       </div>
       <div class="topbar__right">
+        <div class="theme" id="themeSwitch" role="group" aria-label="Tema dell'interfaccia">
+          <button type="button" data-theme-set="auto" title="Automatico (come il sistema)" aria-label="Tema automatico">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6v16.8" stroke-dasharray="2.2 2.4"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8z" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button type="button" data-theme-set="light" title="Chiaro" aria-label="Tema chiaro">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+          </button>
+          <button type="button" data-theme-set="dark" title="Scuro" aria-label="Tema scuro">
+            <svg viewBox="0 0 24 24"><path d="M20.2 14.8A8.6 8.6 0 0 1 9.4 4a8.6 8.6 0 1 0 10.8 10.8z"/></svg>
+          </button>
+        </div>
         <button class="pill" id="onlinePill" data-action="go-team">
           <span class="dot dot--online"></span><span id="onlineCount">0 online</span>
         </button>

@@ -82,7 +82,7 @@ Password dimenticata: dalla schermata di accesso, **Password dimenticata?** invi
 ### Struttura dati
 
 ```
-members/{uid}      { uid, name, email, role, createdAt }
+members/{uid}      { uid, name, email, role, canInvite, createdAt }   ← inviti riservati al team leader
 invites/{autoId}   { name, email, role, status: pending|joined, createdAt, createdBy }
 presence/{uid}     { uid, name, view, online, lastSeen }        ← heartbeat ogni 20s
 tasks/{autoId}     { title, description, status, priority, assignee, dueDate, order, createdAt, createdBy, updatedAt, updatedBy … }
