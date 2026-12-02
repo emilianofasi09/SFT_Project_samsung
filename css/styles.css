@@ -81,7 +81,7 @@ svg{display:block}
   content:"";position:absolute;width:420px;height:420px;right:-140px;bottom:-140px;border-radius:50%;
   background:radial-gradient(circle at 30% 30%, rgba(43,86,224,.55), transparent 65%);
 }
-.auth__side .brand__mark{width:44px;height:44px;border-radius:13px}
+.auth__side .brand__mark{height:46px}
 .auth__pitch h2{font-size:34px;line-height:1.15;letter-spacing:-.6px;margin:26px 0 14px;max-width:20ch}
 .auth__pitch p{color:#a9b6d8;max-width:42ch;font-size:14.5px}
 .auth__points{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px;position:relative;z-index:1}
@@ -165,8 +165,8 @@ svg{display:block}
 }
 .brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px}
 .brand__mark{
-  width:40px;height:40px;border-radius:11px;display:block;flex:0 0 auto;
-  box-shadow:0 8px 18px -8px #2b56e0;
+  height:38px;width:auto;display:block;flex:0 0 auto;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));
 }
 .brand__text{display:grid;line-height:1.25;min-width:0}
 .brand__text strong{font-size:13.5px;color:#fff;letter-spacing:-.1px}

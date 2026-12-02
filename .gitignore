@@ -28,3 +28,6 @@ build/
 firebase-debug.log
 firebase-debug.*.log
 .firebase/
+
+# allegati caricati nella chat
+.cloud-attachments/
