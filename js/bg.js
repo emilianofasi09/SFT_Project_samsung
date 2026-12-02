@@ -115,7 +115,7 @@ function start(cv) {
 
       if (it.kind === "text") {
         ctx.globalAlpha = baseAlpha * it.alpha * 1.15;
-        ctx.font = '600 ' + it.size.toFixed(1) + 'px "Albert Sans", system-ui, sans-serif';
+        ctx.font = '500 ' + it.size.toFixed(1) + 'px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = dark ? "#d8dfff" : "#111827";
@@ -138,7 +138,7 @@ function start(cv) {
       it.y += it.vy + Math.sin(time * 0.0004 + it.bob) * 0.05;
       it.rot += it.rotV;
 
-      const m = it.kind === "text" ? it.size * 5.2 : it.size;
+      const m = it.kind === "text" ? it.size * 6 : it.size;
       if (it.x < -m) it.x = W + m;
       if (it.x > W + m) it.x = -m;
       if (it.y < -m) it.y = H + m;
