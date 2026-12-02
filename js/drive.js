@@ -25,6 +25,20 @@ export function folderIdFromUrl(url = "") {
 
 export const isConnected = () => Boolean(accessToken) && Date.now() < tokenExpiry;
 
+/* L'errore 400 origin_mismatch di Google non dice nulla di utile: lo traduciamo
+   indicando l'origine da cui si sta aprendo la pagina, che è esattamente il
+   valore da aggiungere in Google Cloud → Credenziali → client OAuth. */
+function describeAuthError(raw = "") {
+  const msg = String(raw || "");
+  if (/origin_mismatch|origin.*not.*(allowed|authorized|valid)/i.test(msg)) {
+    return `Google ha bloccato l'accesso (origin_mismatch): questa pagina gira su ${location.origin}, un indirizzo non autorizzato nel client OAuth. Aggiungilo in Google Cloud → API e servizi → Credenziali → il client "Applicazione web" → Origini JavaScript autorizzate (senza barra finale), salva, aspetta un minuto e ricarica la pagina.`;
+  }
+  if (/popup_closed/i.test(msg)) {
+    return `Accesso Google chiuso prima di autorizzare. Se la finestra mostrava "Accesso bloccato: errore di autorizzazione", aggiungi ${location.origin} alle Origini JavaScript autorizzate del client OAuth in Google Cloud.`;
+  }
+  return msg || "Accesso Google non riuscito.";
+}
+
 function loadGis() {
   if (gisPromise) return gisPromise;
   gisPromise = new Promise((resolve, reject) => {
@@ -51,14 +65,15 @@ export async function connect() {
       scope: googleDrive.scope || "https://www.googleapis.com/auth/drive",
       callback: (response) => {
         if (response.error) {
-          reject(new Error(response.error_description || response.error));
+          reject(new Error(describeAuthError(response.error_description || response.error)));
           return;
         }
         accessToken = response.access_token;
         tokenExpiry = Date.now() + (Number(response.expires_in || 3600) - 60) * 1000;
         resolve(accessToken);
       },
-      error_callback: (err) => reject(new Error(err?.message || "Accesso Google annullato."))
+      error_callback: (err) =>
+        reject(new Error(describeAuthError(err?.message || err?.type || "popup_closed")))
     });
     client.requestAccessToken({ prompt: isConnected() ? "" : "consent" });
   });

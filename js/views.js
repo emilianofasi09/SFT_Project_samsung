@@ -446,6 +446,12 @@ function driveUploadCard(state) {
         <span class="muted small">Serve un account Google che può modificare la cartella.</span>
       </div>
 
+      <p class="muted small">
+        Origine da autorizzare nel client OAuth (Google Cloud → Credenziali → "Applicazione web" → Origini JavaScript autorizzate):
+        <span class="mono">${esc(location.origin)}</span><br>
+        Se compare <span class="mono">400: origin_mismatch</span>, manca proprio questa voce.
+      </p>
+
       ${!configured
         ? `<p class="note">
             Manca il <b>Client ID OAuth</b> di Google: si crea una volta sola in Google Cloud (istruzioni nella sezione <b>Setup</b>) e va incollato in <span class="mono">js/firebase-config.js</span>.<br>
@@ -1027,7 +1033,13 @@ service firebase.storage {
         </div></div>
         <div class="step"><div class="step__n"></div><div class="step__body">
           <h4>Crea il Client ID</h4>
-          <p>Credenziali → <b>Crea credenziali → ID client OAuth</b> → tipo <b>Applicazione web</b> → origini JavaScript autorizzate: <span class="mono">http://localhost:5173</span> (e il dominio di hosting quando pubblicate).</p>
+          <p>Credenziali → <b>Crea credenziali → ID client OAuth</b> → tipo <b>Applicazione web</b> → <b>Origini JavaScript autorizzate</b>: vanno elencati <b>tutti</b> gli indirizzi da cui aprite la piattaforma, uno per riga e senza barra finale:<br>
+          <span class="mono">https://sft-samsung-d0ce8.web.app</span><br>
+          <span class="mono">https://sft-samsung-d0ce8.firebaseapp.com</span><br>
+          <span class="mono">http://localhost:5173</span><br>
+          <span class="mono">http://127.0.0.1:5173</span><br>
+          <span class="mono">${esc(location.origin)}</span> <span class="muted">(quello da cui stai leggendo questa pagina)</span></p>
+          <p>Se Google risponde <b>400: origin_mismatch</b> l'indirizzo non è in questa lista; se il client è di tipo <b>Altro</b> va ricreato come <b>Applicazione web</b>. Le modifiche impiegano qualche minuto ad essere attive.</p>
         </div></div>
         <div class="step"><div class="step__n"></div><div class="step__body">
           <h4>Incolla il Client ID</h4>
