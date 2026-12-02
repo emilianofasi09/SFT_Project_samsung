@@ -84,6 +84,25 @@ svg{display:block}
 .auth__side .brand__mark{height:46px}
 .auth__pitch h2{font-size:34px;line-height:1.15;letter-spacing:-.6px;margin:26px 0 14px;max-width:20ch}
 .auth__pitch p{color:#a9b6d8;max-width:42ch;font-size:14.5px}
+.auth__video{
+  margin-top:20px;display:flex;align-items:center;gap:13px;width:100%;max-width:430px;
+  padding:12px 16px;border-radius:14px;cursor:pointer;text-align:left;position:relative;z-index:1;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#fff;
+  transition:background .15s, border-color .15s, transform .15s;
+}
+.auth__video:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);transform:translateY(-1px)}
+.auth__video-play{
+  flex:0 0 36px;width:36px;height:36px;border-radius:50%;display:grid;place-content:center;
+  background:linear-gradient(150deg,#3f6bf7,#1b2a63);box-shadow:0 8px 18px -8px #3f6bf7;
+}
+.auth__video-play svg{width:15px;height:15px;margin-left:2px}
+.auth__video-text{display:grid;gap:3px}
+.auth__video-text b{font-size:13.4px;font-weight:600;letter-spacing:-.1px}
+.auth__video-text span{font-size:11.8px;color:#a9b6d8;line-height:1.35}
+
+.modal__panel.modal__panel--video{width:min(960px,92vw);max-width:min(960px,92vw)}
+.video-player{width:100%;display:block;border-radius:12px;background:#000;aspect-ratio:16/9}
+
 .auth__points{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px;position:relative;z-index:1}
 .auth__points li{display:flex;gap:10px;align-items:flex-start;color:#cbd5ef;font-size:13.8px}
 .auth__points b{color:#fff;font-weight:600}

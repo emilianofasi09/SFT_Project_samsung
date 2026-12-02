@@ -207,6 +207,15 @@ function renderAuth() {
     <div class="auth__pitch">
       <h2>Il posto di lavoro del vostro progetto.</h2>
       <p>Attività, materiali, scadenze e presenza del team in un'unica piattaforma pensata per il contest Samsung.</p>
+      <button class="auth__video" type="button" data-action="play-intro-video">
+        <span class="auth__video-play" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>
+        </span>
+        <span class="auth__video-text">
+          <b>Prima volta qui? Guarda il video di presentazione</b>
+          <span>Un minuto: dashboard, attività, archivio, scadenze, team e registro.</span>
+        </span>
+      </button>
       <ul class="auth__points">
         <li><span class="auth__tick">✓</span><span><b>Board condivisa</b> — chi fa cosa, con priorità e scadenze.</span></li>
         <li><span class="auth__tick">✓</span><span><b>Archivio materiali</b> — concept, slide, video, prototipi e verbali.</span></li>
@@ -689,6 +698,25 @@ document.addEventListener("click", async (e) => {
 
   try {
     switch (action) {
+      case "play-intro-video":
+        openModal({
+          title: "Presentazione della piattaforma",
+          body: `
+            <video class="video-player" id="introVideo" controls autoplay playsinline
+                   src="assets/video-presentazione.mp4"></video>
+            <p class="muted small" style="margin-top:12px">Un minuto per vedere come funziona: dashboard, board delle attività, archivio materiali, scadenze, team, registro e scheda progetto.</p>`,
+          footer: `<button class="btn btn--ghost" type="button" data-close>Chiudi</button>`,
+          onMount(panel) {
+            panel.querySelector(".modal__panel")?.classList.add("modal__panel--video");
+          },
+          onClose() {
+            const v = document.getElementById("introVideo");
+            if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+            document.querySelector(".modal__panel")?.classList.remove("modal__panel--video");
+          }
+        });
+        break;
+
       case "go":
         closeMobileNav();
         go(el.dataset.view);

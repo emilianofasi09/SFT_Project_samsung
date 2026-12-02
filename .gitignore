@@ -31,3 +31,6 @@ firebase-debug.*.log
 
 # allegati caricati nella chat
 .cloud-attachments/
+
+# fotogrammi di lavoro del video
+.video-build/
