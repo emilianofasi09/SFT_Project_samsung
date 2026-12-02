@@ -46,6 +46,7 @@
   --mono:ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --ease:cubic-bezier(.25,.1,.25,1);
   --out:cubic-bezier(.16,1,.3,1);
+  --aurora:.5;
 }
 
 *{box-sizing:border-box}
@@ -57,6 +58,36 @@ body{
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
 body.modal-open{overflow:hidden}
+
+/* Sfondo dinamico: tre aloni morbidi che si spostano lentamente dietro
+   l'interfaccia. Solo decorazione: non intercetta clic, non tocca i colori
+   del testo (le card restano opache sopra). */
+.bg-aurora{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  opacity:var(--aurora,.5);
+}
+.bg-aurora i{position:absolute;display:block;border-radius:50%;filter:blur(72px);will-change:transform}
+.bg-aurora i:nth-child(1){
+  width:54vmax;height:54vmax;left:-18vmax;top:-22vmax;
+  background:radial-gradient(circle,rgba(42,60,255,.5),rgba(42,60,255,0) 70%);
+  animation:aurora-a 28s var(--ease) infinite alternate;
+}
+.bg-aurora i:nth-child(2){
+  width:46vmax;height:46vmax;right:-16vmax;top:6vmax;
+  background:radial-gradient(circle,rgba(122,92,255,.42),rgba(122,92,255,0) 70%);
+  animation:aurora-b 34s var(--ease) infinite alternate;
+}
+.bg-aurora i:nth-child(3){
+  width:50vmax;height:50vmax;left:22vmax;bottom:-26vmax;
+  background:radial-gradient(circle,rgba(52,199,89,.32),rgba(52,199,89,0) 70%);
+  animation:aurora-c 40s var(--ease) infinite alternate;
+}
+@keyframes aurora-a{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(12vmax,8vmax,0) scale(1.18)}}
+@keyframes aurora-b{from{transform:translate3d(0,0,0) scale(1.1)}to{transform:translate3d(-14vmax,10vmax,0) scale(.9)}}
+@keyframes aurora-c{from{transform:translate3d(0,0,0) scale(.95)}to{transform:translate3d(-10vmax,-12vmax,0) scale(1.2)}}
+@media (prefers-reduced-motion:reduce){.bg-aurora i{animation:none}}
+/* i contenuti stanno sopra lo sfondo */
+.shell,.auth{position:relative;z-index:1}
 h1,h2,h3,h4,p{margin:0}
 h1,h2,h3,h4{text-wrap:balance;font-weight:700;letter-spacing:-.022em}
 button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
@@ -572,6 +603,7 @@ svg{display:block}
 /* ---------- tema scuro ---------- */
 [data-theme="dark"]{
   color-scheme:dark;
+  --aurora:.3;
   --bg:#000000;
   --surface:#1c1c1e;
   --tile:#161617;
