@@ -1,0 +1,918 @@
+/* =============================================================================
+   APP — bootstrap, routing, rendering, interazioni
+   ========================================================================== */
+
+import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
+import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers } from "./views.js";
+import {
+  esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
+} from "./ui.js";
+import { DEFAULTS } from "./firebase-config.js";
+
+const $ = (sel) => document.querySelector(sel);
+const viewRoot = $("#viewRoot");
+const appEl = $("#app");
+const authEl = $("#auth");
+const bootEl = $("#boot");
+
+const filters = {
+  taskSearch: "",
+  taskAssignee: "",
+  docSearch: "",
+  docCategory: "",
+  remFilter: "aperte",
+  feedUser: "",
+  feedKind: ""
+};
+
+const ROLES = [
+  "Team leader",
+  "Project manager",
+  "Ricerca & bisogni",
+  "Design & UX",
+  "Sviluppo prototipo",
+  "Comunicazione & video",
+  "Membro del team"
+];
+
+let currentView = "dashboard";
+let suppressRender = false;
+let pendingRender = false;
+
+/* ------------------------------------------------------------------ router */
+function readHash() {
+  const raw = (location.hash || "").replace(/^#\/?/, "").split("?")[0];
+  return VIEWS[raw] ? raw : "dashboard";
+}
+
+function go(view, { push = true } = {}) {
+  currentView = view;
+  if (push && location.hash !== `#/${view}`) location.hash = `#/${view}`;
+  Store.setCurrentView(view);
+  Store.setView(view);
+  render({ force: true });
+  viewRoot.scrollTop = 0;
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+}
+
+window.addEventListener("hashchange", () => {
+  const view = readHash();
+  if (view !== currentView) {
+    currentView = view;
+    Store.setCurrentView(view);
+    Store.setView(view);
+    render({ force: true });
+  }
+});
+
+/* ------------------------------------------------------------------ render */
+function isTyping() {
+  const el = document.activeElement;
+  return Boolean(el && viewRoot.contains(el) && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+}
+
+function render({ force = false, refocus = "" } = {}) {
+  if (!state.ready || suppressRender) return;
+
+  if (!state.user) {
+    bootEl.hidden = true;
+    appEl.hidden = true;
+    renderAuth();
+    return;
+  }
+
+  authEl.hidden = true;
+  bootEl.hidden = true;
+  appEl.hidden = false;
+
+  if (!force && isTyping()) {
+    pendingRender = true;
+    return;
+  }
+  pendingRender = false;
+
+  const view = VIEWS[currentView] ? currentView : "dashboard";
+  $("#viewTitle").textContent = VIEWS[view].title;
+  $("#viewSub").textContent = VIEWS[view].sub;
+
+  document.querySelectorAll(".nav__item").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.view === view);
+  });
+
+  const online = onlineMembers(state);
+  $("#onlineCount").textContent = `${online.length} online`;
+
+  renderSidebar();
+  viewRoot.innerHTML = renderView(view, state, filters);
+  bindView(view);
+
+  if (refocus) {
+    const el = document.getElementById(refocus);
+    if (el) {
+      el.focus();
+      const val = el.value;
+      el.value = "";
+      el.value = val;
+    }
+  }
+}
+
+function renderSidebar() {
+  const badge = $("#modeBadge");
+  if (state.mode === "firebase") {
+    badge.className = "mode mode--live";
+    badge.innerHTML = "<b>Firebase live</b>Sincronizzato";
+  } else {
+    badge.className = "mode";
+    badge.innerHTML = "<b>Modalità locale</b>Dati su questo dispositivo";
+  }
+
+  const u = state.user;
+  $("#sideUser").innerHTML = `
+    ${avatar(u.name)}
+    <div class="side-user__meta">
+      <div class="side-user__name">${esc(u.name)}</div>
+      <div class="side-user__role">${esc(u.role || "Membro del team")}</div>
+    </div>
+    <button class="side-user__out" type="button" data-action="logout" title="Esci">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H15"/><path d="M10 8l-4 4 4 4M6 12h9"/></svg>
+    </button>`;
+}
+
+/* ------------------------------------------------------------------ auth */
+function renderAuth() {
+  if (!authEl.hidden && authEl.dataset.rendered === state.mode) return;
+  authEl.dataset.rendered = state.mode;
+  authEl.hidden = false;
+
+  const isFb = state.mode === "firebase";
+
+  authEl.innerHTML = `
+  <div class="auth__side">
+    <div class="brand" style="padding:0">
+      <div class="brand__mark">SFT</div>
+      <div class="brand__text"><strong>Operative Platform</strong><span>Solve for Tomorrow</span></div>
+    </div>
+    <div class="auth__pitch">
+      <h2>Il posto di lavoro del vostro progetto.</h2>
+      <p>Attività, materiali, scadenze e presenza del team in un'unica piattaforma pensata per il contest Samsung.</p>
+      <ul class="auth__points">
+        <li><span class="auth__tick">✓</span><span><b>Board condivisa</b> — chi fa cosa, con priorità e scadenze.</span></li>
+        <li><span class="auth__tick">✓</span><span><b>Archivio materiali</b> — concept, slide, video, prototipi e verbali.</span></li>
+        <li><span class="auth__tick">✓</span><span><b>Presenza in tempo reale</b> — vedi chi è online e su cosa sta lavorando.</span></li>
+        <li><span class="auth__tick">✓</span><span><b>Registro delle modifiche</b> — ogni azione con autore e orario.</span></li>
+      </ul>
+    </div>
+    <p class="auth__legal">Progetto scolastico · Samsung Solve for Tomorrow — tecnologie per l'inclusione.</p>
+  </div>
+
+  <div class="auth__panel">
+    <div class="auth__card">
+      <h1>${isFb ? "Accedi al workspace" : "Entra nel workspace"}</h1>
+      <p class="muted">${isFb
+        ? "Usa la email e la password del team. Se è il tuo primo accesso, crea l'account."
+        : "Presentati: il tuo nome comparirà sulle attività e nel registro delle modifiche."}</p>
+
+      ${isFb ? firebaseAuthForm() : localAuthForm()}
+
+      <p class="auth__foot">
+        ${isFb
+          ? "Dati condivisi su Firebase · presenza e attività in tempo reale"
+          : "Modalità locale: puoi collegare Firebase in qualsiasi momento dalla sezione Setup."}
+      </p>
+    </div>
+  </div>`;
+
+  if (isFb) bindFirebaseAuth();
+  else bindLocalAuth();
+}
+
+function localAuthForm() {
+  const existing = (state.members || []).filter((m) => m.uid !== state.user?.uid);
+  return `
+    <form id="localAuthForm" style="display:grid;gap:14px">
+      <div class="field">
+        <label class="field__label" for="authName">Nome e cognome</label>
+        <input class="input" id="authName" name="name" placeholder="Es. Emiliano Fasiello" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label class="field__label" for="authRole">Ruolo nel team</label>
+        <select class="select" id="authRole" name="role">
+          ${ROLES.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+        </select>
+      </div>
+      <button class="btn btn--primary btn--block" type="submit">Entra nella piattaforma</button>
+    </form>
+    ${existing.length
+      ? `<div style="margin-top:18px">
+          <div class="field__label" style="margin-bottom:8px">Oppure entra come</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${existing
+              .map(
+                (m) => `<button class="btn btn--sm" type="button" data-login-uid="${esc(m.uid)}" data-login-name="${esc(m.name)}" data-login-role="${esc(m.role || "")}">
+                  ${avatar(m.name, "sm")}<span>${esc(m.name)}</span>
+                </button>`
+              )
+              .join("")}
+          </div>
+        </div>`
+      : ""}`;
+}
+
+function firebaseAuthForm() {
+  return `
+    <div class="auth__switch" id="authSwitch">
+      <button type="button" class="is-active" data-auth-tab="login">Accedi</button>
+      <button type="button" data-auth-tab="register">Crea account</button>
+    </div>
+    <form id="fbAuthForm" style="display:grid;gap:14px">
+      <div class="field" data-register-only hidden>
+        <label class="field__label" for="fbName">Nome e cognome</label>
+        <input class="input" id="fbName" name="name" placeholder="Es. Emiliano Fasiello" autocomplete="name">
+      </div>
+      <div class="field" data-register-only hidden>
+        <label class="field__label" for="fbRole">Ruolo nel team</label>
+        <select class="select" id="fbRole" name="role">
+          ${ROLES.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field">
+        <label class="field__label" for="fbEmail">Email</label>
+        <input class="input" type="email" id="fbEmail" name="email" placeholder="team@scuola.it" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label class="field__label" for="fbPassword">Password</label>
+        <input class="input" type="password" id="fbPassword" name="password" placeholder="Almeno 6 caratteri" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn--primary btn--block" type="submit" id="fbSubmit">Accedi</button>
+    </form>
+    <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px">
+      <button class="btn btn--sm btn--ghost" type="button" id="fbReset">Password dimenticata?</button>
+      <button class="btn btn--sm btn--ghost" type="button" id="fbLocal">Continua offline</button>
+    </div>`;
+}
+
+function bindLocalAuth() {
+  const form = $("#localAuthForm");
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    try {
+      await Store.signInLocal({ name: data.get("name"), role: data.get("role") });
+      authEl.dataset.rendered = "";
+      authEl.hidden = true;
+      render({ force: true });
+      toast(`Benvenuto, <b>${esc(state.user.name)}</b>`, "ok");
+    } catch (err) {
+      toast(esc(err.message), "err");
+    }
+  });
+
+  document.querySelectorAll("[data-login-uid]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await Store.signInLocal({
+          uid: btn.dataset.loginUid,
+          name: btn.dataset.loginName,
+          role: btn.dataset.loginRole
+        });
+        authEl.dataset.rendered = "";
+        authEl.hidden = true;
+        render({ force: true });
+        toast(`Ciao di nuovo, <b>${esc(state.user.name)}</b>`, "ok");
+      } catch (err) {
+        toast(esc(err.message), "err");
+      }
+    });
+  });
+}
+
+function bindFirebaseAuth() {
+  let mode = "login";
+  const form = $("#fbAuthForm");
+  const submit = $("#fbSubmit");
+
+  document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mode = btn.dataset.authTab;
+      document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      document.querySelectorAll("[data-register-only]").forEach((el) => (el.hidden = mode !== "register"));
+      submit.textContent = mode === "register" ? "Crea account" : "Accedi";
+    });
+  });
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const email = String(data.get("email") || "").trim();
+    const password = String(data.get("password") || "");
+    submit.disabled = true;
+    try {
+      if (mode === "register") {
+        await Store.register(email, password, { name: data.get("name"), role: data.get("role") });
+        toast("Account creato. Benvenuto nel team!", "ok");
+      } else {
+        await Store.login(email, password);
+        toast("Accesso effettuato", "ok");
+      }
+      authEl.dataset.rendered = "";
+    } catch (err) {
+      toast(esc(authErrorMessage(err)), "err", 5200);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  $("#fbReset")?.addEventListener("click", async () => {
+    const email = String(new FormData(form).get("email") || "").trim();
+    if (!email) return toast("Scrivi prima la tua email nel campo.", "warn");
+    try {
+      await Store.resetPassword(email);
+      toast("Ti abbiamo inviato il link per reimpostare la password.", "ok");
+    } catch (err) {
+      toast(esc(authErrorMessage(err)), "err");
+    }
+  });
+
+  $("#fbLocal")?.addEventListener("click", () => {
+    toast("Per usare la modalità offline rimuovi la configurazione Firebase dalla sezione Setup.", "warn", 5200);
+  });
+}
+
+function authErrorMessage(err) {
+  const code = err?.code || "";
+  const map = {
+    "auth/invalid-email": "Email non valida.",
+    "auth/user-not-found": "Nessun account con questa email.",
+    "auth/wrong-password": "Password errata.",
+    "auth/invalid-credential": "Email o password non corretti.",
+    "auth/email-already-in-use": "Esiste già un account con questa email: prova ad accedere.",
+    "auth/weak-password": "La password deve avere almeno 6 caratteri.",
+    "auth/too-many-requests": "Troppi tentativi: riprova tra qualche minuto.",
+    "auth/network-request-failed": "Rete non disponibile. Controlla la connessione.",
+    "auth/operation-not-allowed": "Attiva il provider Email/Password nella console Firebase."
+  };
+  return map[code] || err?.message || "Operazione non riuscita.";
+}
+
+/* ------------------------------------------------------------------ binding vista */
+function bindView(view) {
+  /* filtri: input di ricerca */
+  viewRoot.querySelectorAll("input[data-filter]").forEach((el) => {
+    el.addEventListener("input", () => {
+      filters[el.dataset.filter] = el.value;
+      render({ force: true, refocus: el.id });
+    });
+  });
+
+  /* filtri: select */
+  viewRoot.querySelectorAll("select[data-filter]").forEach((el) => {
+    el.addEventListener("change", () => {
+      filters[el.dataset.filter] = el.value;
+      render({ force: true });
+    });
+  });
+
+  /* filtri: pulsanti segmentati */
+  viewRoot.querySelectorAll("button[data-filter][data-value]").forEach((el) => {
+    el.addEventListener("click", () => {
+      filters[el.dataset.filter] = el.dataset.value;
+      render({ force: true });
+    });
+  });
+
+  if (view === "kanban") bindKanban();
+  if (view === "archivio") bindArchivio();
+  if (view === "progetto") bindProgetto();
+  if (view === "setup") bindSetup();
+}
+
+function bindKanban() {
+  viewRoot.querySelectorAll(".task").forEach((card) => {
+    card.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text/plain", card.dataset.id);
+      e.dataTransfer.effectAllowed = "move";
+      card.classList.add("is-dragging");
+    });
+    card.addEventListener("dragend", () => card.classList.remove("is-dragging"));
+  });
+
+  viewRoot.querySelectorAll(".col").forEach((col) => {
+    col.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      col.classList.add("drag-over");
+    });
+    col.addEventListener("dragleave", (e) => {
+      if (!col.contains(e.relatedTarget)) col.classList.remove("drag-over");
+    });
+    col.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      const id = e.dataTransfer.getData("text/plain");
+      if (!id) return;
+      try {
+        await Store.moveTask(id, col.dataset.status);
+      } catch (err) {
+        toast(esc(err.message), "err");
+      }
+    });
+  });
+}
+
+function bindArchivio() {
+  const input = $("#fileInput");
+  const zone = $("#dropzone");
+
+  zone?.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("drag-over");
+  });
+  zone?.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+  zone?.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("drag-over");
+    if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+  });
+  input?.addEventListener("change", () => {
+    if (input.files?.length) handleFiles(input.files);
+    input.value = "";
+  });
+}
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList);
+  const category = $("#uploadCategory")?.value || "altro";
+  const host = $("#uploadProgress");
+  if (!host) return;
+
+  suppressRender = true;
+  for (const file of files) {
+    if (state.mode === "local" && file.size > DEFAULTS.localMaxFileMB * 1024 * 1024) {
+      toast(`“${esc(file.name)}” supera ${DEFAULTS.localMaxFileMB} MB. Collega Firebase per file più grandi.`, "warn", 6000);
+      continue;
+    }
+    const row = document.createElement("div");
+    row.className = "up-row";
+    row.innerHTML = `
+      <span class="doc__icon doc__icon--doc">…</span>
+      <span class="up-row__name">${esc(file.name)}</span>
+      <span class="progress" style="width:120px"><span class="progress__bar" style="width:0%"></span></span>
+      <span class="muted small">0%</span>`;
+    host.appendChild(row);
+    const bar = row.querySelector(".progress__bar");
+    const label = row.querySelector(".muted");
+    try {
+      await Store.uploadDocument(file, { category }, (p) => {
+        const pct = Math.round(p * 100);
+        bar.style.width = `${pct}%`;
+        label.textContent = `${pct}%`;
+      });
+      label.textContent = "✓";
+      setTimeout(() => row.remove(), 900);
+    } catch (err) {
+      console.error(err);
+      label.textContent = "errore";
+      label.style.color = "#c02626";
+      toast(`Caricamento di “${esc(file.name)}” non riuscito: ${esc(err.message)}`, "err", 6000);
+    }
+  }
+  suppressRender = false;
+  render({ force: true });
+  if (files.length) toast("Materiale aggiunto all'archivio", "ok");
+}
+
+function bindProgetto() {
+  const form = $("#projectForm");
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const patch = {
+      name: data.get("name"),
+      pitch: data.get("pitch"),
+      problem: data.get("problem"),
+      target: data.get("target"),
+      solution: data.get("solution"),
+      technology: data.get("technology"),
+      impact: data.get("impact"),
+      resources: data.get("resources"),
+      deadline: data.get("deadline"),
+      teamName: data.get("teamName")
+    };
+    try {
+      await Store.saveProject(patch);
+      toast("Scheda progetto salvata", "ok");
+      render({ force: true });
+    } catch (err) {
+      toast(esc(err.message), "err");
+    }
+  });
+
+  viewRoot.querySelectorAll("[data-deliverable]").forEach((box) => {
+    box.addEventListener("change", async () => {
+      const project = state.project || {};
+      const deliverables = (project.deliverables || []).map((d) =>
+        d.id === box.dataset.deliverable ? { ...d, done: box.checked } : d
+      );
+      await Store.saveProject({ deliverables }, { silent: true });
+      render({ force: true });
+    });
+  });
+}
+
+function bindSetup() {
+  $("#cfEndpoint")?.addEventListener("change", () => {});
+}
+
+/* ------------------------------------------------------------------ azioni globali */
+document.addEventListener("click", async (e) => {
+  const copyBtn = e.target.closest("[data-copy]");
+  if (copyBtn) {
+    try {
+      await navigator.clipboard.writeText(copyBtn.dataset.copy);
+      toast("Copiato negli appunti", "ok");
+    } catch {
+      toast("Copia non riuscita: seleziona il testo manualmente.", "warn");
+    }
+    return;
+  }
+
+  const el = e.target.closest("[data-action]");
+  if (!el) return;
+  const action = el.dataset.action;
+
+  try {
+    switch (action) {
+      case "go":
+        closeMobileNav();
+        go(el.dataset.view);
+        break;
+
+      case "go-team":
+        go("team");
+        break;
+
+      case "logout":
+        closeMobileNav();
+        await Store.signOut();
+        authEl.dataset.rendered = "";
+        render({ force: true });
+        break;
+
+      case "new-task":
+        openTaskModal(null, el.dataset.status);
+        break;
+
+      case "task-open":
+        if (el.classList.contains("is-dragging")) return;
+        openTaskModal(el.dataset.id);
+        break;
+
+      case "toggle-task":
+        await Store.toggleTaskDone(el.dataset.id);
+        break;
+
+      case "new-reminder":
+        openReminderModal(null);
+        break;
+
+      case "edit-reminder":
+        openReminderModal(el.dataset.id);
+        break;
+
+      case "toggle-reminder":
+        await Store.toggleReminder(el.dataset.id);
+        break;
+
+      case "delete-reminder": {
+        const r = state.reminders.find((x) => x.id === el.dataset.id);
+        const ok = await confirmDialog({
+          title: "Eliminare la scadenza?",
+          message: `“${esc(r?.title || "")}” verrà rimossa per tutto il team.`,
+          confirmLabel: "Elimina"
+        });
+        if (ok) {
+          await Store.deleteReminder(el.dataset.id);
+          toast("Scadenza eliminata", "ok");
+        }
+        break;
+      }
+
+      case "doc-download":
+        await downloadDocument(el.dataset.id);
+        break;
+
+      case "doc-delete": {
+        const d = state.documents.find((x) => x.id === el.dataset.id);
+        const ok = await confirmDialog({
+          title: "Eliminare il file?",
+          message: `“${esc(d?.name || "")}” verrà rimosso dall'archivio condiviso.`,
+          confirmLabel: "Elimina"
+        });
+        if (ok) {
+          await Store.deleteDocument(d);
+          toast("File eliminato", "ok");
+        }
+        break;
+      }
+
+      case "add-member":
+        openMemberModal();
+        break;
+
+      case "save-fb-config":
+        await saveFbConfig();
+        break;
+
+      case "clear-fb-config": {
+        const ok = await confirmDialog({
+          title: "Rimuovere la configurazione?",
+          message: "La piattaforma tornerà in modalità locale e i dati Firebase non saranno più visibili da qui.",
+          confirmLabel: "Rimuovi"
+        });
+        if (ok) await Store.clearFirebaseConfig();
+        break;
+      }
+
+      case "reset-local": {
+        const ok = await confirmDialog({
+          title: "Azzerare tutti i dati locali?",
+          message: "Attività, scadenze, file e registro salvati su questo dispositivo verranno cancellati definitivamente.",
+          confirmLabel: "Azzera tutto"
+        });
+        if (ok) await Store.resetLocal();
+        break;
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    toast(esc(err.message || "Operazione non riuscita"), "err", 5200);
+  }
+});
+
+/* ------------------------------------------------------------------ modali */
+function openTaskModal(id, presetStatus = "idee") {
+  const task = id ? state.tasks.find((t) => t.id === id) : null;
+  const t = task || { title: "", description: "", status: presetStatus, priority: "media", assignee: "", dueDate: "" };
+
+  openModal({
+    title: task ? "Modifica attività" : "Nuova attività",
+    body: `
+      <form id="taskForm" class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="tTitle">Titolo</label>
+          <input class="input" id="tTitle" name="title" value="${esc(t.title)}" placeholder="Es. Preparare il pitch per i giudici" required>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="tDesc">Descrizione</label>
+          <textarea class="textarea" id="tDesc" name="description" rows="3" placeholder="Cosa va fatto, con quali criteri di qualità">${esc(t.description || "")}</textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="tStatus">Stato</label>
+          <select class="select" id="tStatus" name="status">
+            ${STATUSES.map((s) => `<option value="${s.id}" ${t.status === s.id ? "selected" : ""}>${s.label}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="tPriority">Priorità</label>
+          <select class="select" id="tPriority" name="priority">
+            ${PRIORITIES.map((p) => `<option value="${p.id}" ${t.priority === p.id ? "selected" : ""}>${p.label}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="tAssignee">Assegnata a</label>
+          <select class="select" id="tAssignee" name="assignee">
+            <option value="">Non assegnata</option>
+            ${(state.members || []).map((m) => `<option value="${esc(m.uid)}" ${t.assignee === m.uid ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="tDue">Scadenza</label>
+          <input class="input" type="date" id="tDue" name="dueDate" value="${esc(t.dueDate || "")}">
+        </div>
+      </form>`,
+    footer: `
+      ${task ? `<button class="btn btn--danger" type="button" data-role="delete">${ICONS.trash} Elimina</button>` : ""}
+      <span style="flex:1"></span>
+      <button class="btn btn--ghost" type="button" data-close>Annulla</button>
+      <button class="btn btn--primary" type="button" data-role="save">${task ? "Salva" : "Crea attività"}</button>`,
+    onMount(panel) {
+      const form = panel.querySelector("#taskForm");
+      panel.querySelector('[data-role="save"]').addEventListener("click", async () => {
+        const data = new FormData(form);
+        try {
+          await Store.saveTask({
+            id: task?.id,
+            title: data.get("title"),
+            description: data.get("description"),
+            status: data.get("status"),
+            priority: data.get("priority"),
+            assignee: data.get("assignee"),
+            dueDate: data.get("dueDate"),
+            order: task?.order ?? Date.now() % 100000
+          });
+          closeModal();
+          toast(task ? "Attività aggiornata" : "Attività creata", "ok");
+        } catch (err) {
+          toast(esc(err.message), "err");
+        }
+      });
+      panel.querySelector('[data-role="delete"]')?.addEventListener("click", async () => {
+        const ok = await confirmDialog({
+          title: "Eliminare l'attività?",
+          message: `“${esc(task.title)}” verrà rimossa dalla board.`,
+          confirmLabel: "Elimina"
+        });
+        if (ok) {
+          await Store.deleteTask(task.id);
+          toast("Attività eliminata", "ok");
+        }
+      });
+    }
+  });
+}
+
+function openReminderModal(id) {
+  const r = id ? state.reminders.find((x) => x.id === id) : null;
+  const d = r || { title: "", note: "", date: todayISO(), kind: "scadenza" };
+
+  openModal({
+    title: r ? "Modifica promemoria" : "Nuovo promemoria",
+    body: `
+      <form id="remForm" class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="rTitle">Cosa c'è da fare</label>
+          <input class="input" id="rTitle" name="title" value="${esc(d.title)}" placeholder="Es. Consegna della bozza del concept" required>
+        </div>
+        <div class="field">
+          <label class="field__label" for="rDate">Data</label>
+          <input class="input" type="date" id="rDate" name="date" value="${esc(d.date || "")}">
+        </div>
+        <div class="field">
+          <label class="field__label" for="rKind">Tipo</label>
+          <select class="select" id="rKind" name="kind">
+            ${["scadenza", "consegna", "riunione", "altro"]
+              .map((k) => `<option value="${k}" ${d.kind === k ? "selected" : ""}>${k.charAt(0).toUpperCase() + k.slice(1)}</option>`)
+              .join("")}
+          </select>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="rNote">Note</label>
+          <textarea class="textarea" id="rNote" name="note" rows="3" placeholder="Dettagli utili per il team">${esc(d.note || "")}</textarea>
+        </div>
+      </form>`,
+    footer: `
+      <button class="btn btn--ghost" type="button" data-close>Annulla</button>
+      <button class="btn btn--primary" type="button" data-role="save">${r ? "Salva" : "Aggiungi"}</button>`,
+    onMount(panel) {
+      const form = panel.querySelector("#remForm");
+      panel.querySelector('[data-role="save"]').addEventListener("click", async () => {
+        const data = new FormData(form);
+        try {
+          await Store.saveReminder({
+            id: r?.id,
+            title: data.get("title"),
+            note: data.get("note"),
+            date: data.get("date"),
+            kind: data.get("kind"),
+            done: r?.done || false
+          });
+          closeModal();
+          toast(r ? "Promemoria aggiornato" : "Promemoria aggiunto", "ok");
+        } catch (err) {
+          toast(esc(err.message), "err");
+        }
+      });
+    }
+  });
+}
+
+function openMemberModal() {
+  openModal({
+    title: "Aggiungi un compagno",
+    body: `
+      <form id="memberForm" class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="mName">Nome e cognome</label>
+          <input class="input" id="mName" name="name" placeholder="Es. Giulia Rossi" required>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="mRole">Ruolo nel team</label>
+          <select class="select" id="mRole" name="role">
+            ${ROLES.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+          </select>
+        </div>
+        <p class="muted small span-2">In modalità locale i compagni non hanno una password: servono per assegnare attività e registrare i contributi. Con Firebase ognuno accede con il proprio account.</p>
+      </form>`,
+    footer: `
+      <button class="btn btn--ghost" type="button" data-close>Annulla</button>
+      <button class="btn btn--primary" type="button" data-role="save">Aggiungi al team</button>`,
+    onMount(panel) {
+      const form = panel.querySelector("#memberForm");
+      panel.querySelector('[data-role="save"]').addEventListener("click", async () => {
+        const data = new FormData(form);
+        try {
+          await Store.addMember(data.get("name"), data.get("role"));
+          closeModal();
+          toast("Compagno aggiunto al team", "ok");
+        } catch (err) {
+          toast(esc(err.message), "err");
+        }
+      });
+    }
+  });
+}
+
+async function downloadDocument(id) {
+  const docItem = state.documents.find((d) => d.id === id);
+  if (!docItem) return;
+  const url = await Store.documentUrl(docItem);
+  if (!url) return toast("File non disponibile: potrebbe essere stato rimosso.", "warn");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = docItem.name || "file";
+  a.target = "_blank";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (state.mode === "firebase") {
+    Store.logActivity("file", "ha aperto un file", docItem.name);
+  }
+}
+
+/* ------------------------------------------------------------------ setup */
+function parseFbConfig(text) {
+  const out = {};
+  const clean = String(text).replace(/^\s*(const|var|let)\s+firebaseConfig\s*=/, "").replace(/;\s*$/, "");
+  try {
+    const json = JSON.parse(clean);
+    return { ...json };
+  } catch {}
+  const re = /["']?([A-Za-z0-9_]+)["']?\s*:\s*["']([^"']+)["']/g;
+  let m;
+  while ((m = re.exec(clean))) out[m[1]] = m[2];
+  return out;
+}
+
+async function saveFbConfig() {
+  const text = $("#fbConfigInput")?.value || "";
+  const endpoint = ($("#cfEndpoint")?.value || "").trim();
+  const cfg = parseFbConfig(text);
+
+  if (text.trim() && (!cfg.apiKey || !cfg.projectId)) {
+    toast("Configurazione non valida: mancano apiKey o projectId.", "err", 5000);
+    return;
+  }
+  if (cfg.apiKey) await Store.saveFirebaseConfig(cfg);
+  if (endpoint) await Store.saveCloudflareConfig({ uploadEndpoint: endpoint });
+  else await Store.saveCloudflareConfig({ uploadEndpoint: "" });
+
+  toast("Configurazione salvata. Ricarico la piattaforma…", "ok");
+  setTimeout(() => location.reload(), 900);
+}
+
+/* ------------------------------------------------------------------ utility */
+function closeMobileNav() {
+  $("#sidebar")?.classList.remove("is-open");
+}
+
+$("#menuBtn")?.addEventListener("click", () => $("#sidebar")?.classList.toggle("is-open"));
+
+document.addEventListener("focusout", () => {
+  if (pendingRender) setTimeout(() => render({ force: true }), 0);
+});
+
+/* ------------------------------------------------------------------ start */
+onChange(() => render());
+
+async function boot() {
+  if (location.protocol === "file:") {
+    bootEl.innerHTML = `<div class="boot__mark">SFT</div>
+      <p class="boot__text" style="max-width:420px;text-align:center;line-height:1.6">
+        Per avviare la piattaforma serve un piccolo server locale.<br>
+        Apri il Terminale nella cartella del progetto e lancia:<br><br>
+        <span class="mono" style="color:#fff">python3 -m http.server 5173</span><br><br>
+        poi visita <span class="mono" style="color:#fff">http://localhost:5173</span>
+      </p>`;
+    return;
+  }
+
+  try {
+    await Store.init();
+  } catch (err) {
+    console.error(err);
+    bootEl.innerHTML = `<div class="boot__mark">!</div><p class="boot__text">Errore di avvio: ${esc(err.message)}</p>`;
+    return;
+  }
+
+  currentView = readHash();
+  Store.setCurrentView(currentView);
+  render({ force: true });
+  if (state.user) Store.setView(currentView);
+
+  if (state.warning) toast(esc(state.warning), "warn", 6000);
+  if (state.error) toast(esc(state.error), "err", 8000);
+}
+
+boot();

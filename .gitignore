@@ -1,0 +1,19 @@
+# dipendenze e sistema
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Freebuff / strumenti locali
+.freebuff/
+.vercel/
+.wrangler/
+
+# segreti (la config web di Firebase non è un segreto, ma meglio non versionare file personali)
+.env
+.env.*
+!.env.example
+*.local
+
+# build
+dist/
+build/
