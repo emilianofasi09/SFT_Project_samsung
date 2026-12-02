@@ -26,6 +26,7 @@ export const state = {
   error: "",
   user: null,
   members: [],
+  invites: [],
   presence: [],
   tasks: [],
   documents: [],
@@ -262,23 +263,70 @@ async function initFirebase(cfg) {
   return fb;
 }
 
+async function findInvite(email) {
+  if (!fb || !email) return null;
+  const { collection, query, where, getDocs } = fb.fsMod;
+  try {
+    const snap = await getDocs(query(collection(fb.db, "invites"), where("email", "==", email.toLowerCase())));
+    if (snap.empty) return null;
+    const first = snap.docs[0];
+    return { id: first.id, ...first.data() };
+  } catch (err) {
+    console.warn("[invites]", err);
+    return null;
+  }
+}
+
 async function ensureMember(fbUser) {
   const { doc, getDoc, setDoc } = fb.fsMod;
   const ref = doc(fb.db, "members", fbUser.uid);
   const snap = await getDoc(ref);
   const session = safeParse(localStorage.getItem(LS_SESSION), null);
   const fallbackName = fbUser.displayName || fbUser.email?.split("@")[0] || "Compagno";
+
+  /* se l'email è stata invitata, nome e ruolo li ha già scelti il responsabile */
+  const invite = await findInvite(fbUser.email);
+
   if (!snap.exists()) {
     await setDoc(ref, {
       uid: fbUser.uid,
-      name: session?.name || fallbackName,
+      name: invite?.name || session?.name || fallbackName,
       email: fbUser.email || "",
-      role: session?.role || "Membro del team",
+      role: invite?.role || session?.role || "Membro del team",
       createdAt: now()
     });
+  } else if (invite?.name && invite.name !== snap.data().name) {
+    await setDoc(ref, { name: invite.name, role: invite.role || snap.data().role }, { merge: true });
   } else if (session?.name && session.name !== snap.data().name) {
     /* nome scelto al momento dell'accesso: lo manteniamo */
     await setDoc(ref, { name: session.name }, { merge: true });
+  }
+
+  if (invite && invite.status !== "joined") {
+    try {
+      await setDoc(doc(fb.db, "invites", invite.id), { status: "joined", joinedAt: now(), uid: fbUser.uid }, { merge: true });
+    } catch (err) {
+      console.warn("[invites] aggiornamento", err);
+    }
+  }
+}
+
+async function logInvites(log) {
+  if (state.mode === "firebase") {
+    const { addDoc, collection } = fb.fsMod;
+    const entry = pushActivity(log);
+    try {
+      await addDoc(collection(fb.db, "activity"), {
+        uid: entry.uid,
+        name: entry.name,
+        kind: entry.kind,
+        action: entry.action,
+        detail: entry.detail,
+        ts: entry.ts
+      });
+    } catch (err) {
+      console.warn("[activity]", err);
+    }
   }
 }
 
@@ -375,6 +423,19 @@ function subscribeAll() {
         emit();
       },
       fail("presence")
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      collection(fb.db, "invites"),
+      (snap) => {
+        state.invites = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        emit();
+      },
+      fail("invites")
     )
   );
 
@@ -595,6 +656,7 @@ export const Store = {
       state.reminders = [];
       state.activity = [];
       state.members = [];
+      state.invites = [];
       state.presence = [];
       state.project = null;
       emit();
@@ -630,6 +692,42 @@ export const Store = {
       hydrateLocal();
     }
     emit();
+  },
+
+  /* ---------------------------- inviti ---------------------------- */
+  async addInvite({ name, email, role }) {
+    if (state.mode !== "firebase") throw new Error("Gli inviti servono la modalità Firebase.");
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanName = String(name || "").trim();
+    if (!cleanName) throw new Error("Inserisci il nome del compagno.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error("Inserisci un indirizzo email valido.");
+    if (state.members.some((m) => (m.email || "").toLowerCase() === cleanEmail)) {
+      throw new Error("Questa email è già nel team.");
+    }
+    if ((state.invites || []).some((i) => i.email === cleanEmail && i.status !== "joined")) {
+      throw new Error("Esiste già un invito in attesa per questa email.");
+    }
+
+    const { addDoc, collection } = fb.fsMod;
+    await addDoc(collection(fb.db, "invites"), {
+      name: cleanName,
+      email: cleanEmail,
+      role: role || "Membro del team",
+      status: "pending",
+      createdAt: now(),
+      createdBy: state.user.uid,
+      createdByName: state.user.name
+    });
+    await this.logActivity("team", "ha invitato nel team", `${cleanName} (${cleanEmail})`);
+    return cleanEmail;
+  },
+
+  async deleteInvite(id) {
+    if (state.mode !== "firebase") return;
+    const inv = (state.invites || []).find((i) => i.id === id);
+    const { doc, deleteDoc } = fb.fsMod;
+    await deleteDoc(doc(fb.db, "invites", id));
+    if (inv) await this.logActivity("team", "ha annullato un invito", inv.email || inv.name || "");
   },
 
   async addMember(name, role, email = "") {

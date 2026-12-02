@@ -45,7 +45,7 @@ Alla prima apertura la piattaforma funziona in **modalità locale**: i dati rest
 | **Attività** | Board Kanban (Idee → In corso → In revisione → Completato) con trascinamento, priorità, assegnatario, scadenza, ricerca e filtro per persona |
 | **Archivio** | Deposito materiali con drag & drop oppure come link (Drive, YouTube, Figma): concept, slide, video, prototipo, verbali, documenti amministrativi. Categorie, ricerca, apertura, eliminazione |
 | **Scadenze** | Promemoria raggruppati in In ritardo / Oggi / Questa settimana / Più avanti, con data, note e tipo (scadenza, consegna, riunione) |
-| **Team** | Presenza in tempo reale (chi è online e in quale sezione), ruoli, contributi di ciascuno (attività, file, azioni) |
+| **Team** | Inviti via email con ruolo già assegnato, presenza in tempo reale (chi è online e in quale sezione), contributi di ciascuno (attività, file, azioni) |
 | **Registro** | Log automatico di ogni modifica: chi, cosa, quando. Filtrabile per utente e per tipo di azione |
 | **Progetto** | Scheda del contest: problema, target, soluzione, tecnologia, impatto, risorse, data di consegna e checklist dei materiali richiesti |
 | **Setup** | Stato della piattaforma, collegamento Firebase in 6 passi, regole di sicurezza pronte da incollare, endpoint Cloudflare, azzeramento dati |
@@ -69,10 +69,20 @@ Dopo il collegamento: badge **Firebase live** in basso a sinistra, dati sincroni
 
 > La configurazione web di Firebase è pubblica per design (`apiKey` non è un segreto): la sicurezza la fanno le regole Firestore/Storage. **Non** inserire mai chiavi `serviceAccount` o file JSON privati nel progetto.
 
+### Come entrano i compagni
+
+1. Il responsabile apre **Team → Invita compagno**, inserisce nome, email e ruolo. Non viene creata nessuna password.
+2. **Copia invito** produce un messaggio pronto (link, email da usare, ruolo): si manda su WhatsApp o via email.
+3. Il compagno apre il sito, sceglie **Crea account**, inserisce **la stessa email** e sceglie la sua password: nome e ruolo arrivano dall'invito, non deve compilarli.
+4. L'invito passa da *in attesa* a membro attivo.
+
+Password dimenticata: dalla schermata di accesso, **Password dimenticata?** invia via Firebase l'email di reimpostazione all'indirizzo indicato. Non serve alcun backend. Se un invito è stato creato con un indirizzo sbagliato, si elimina e si ricrea da **Team → Inviti in attesa**.
+
 ### Struttura dati
 
 ```
 members/{uid}      { uid, name, email, role, createdAt }
+invites/{autoId}   { name, email, role, status: pending|joined, createdAt, createdBy }
 presence/{uid}     { uid, name, view, online, lastSeen }        ← heartbeat ogni 20s
 tasks/{autoId}     { title, description, status, priority, assignee, dueDate, order, createdAt, createdBy, updatedAt, updatedBy … }
 documents/{autoId} { name, size, type, category, description, url, path, storage, uploadedBy, createdAt }

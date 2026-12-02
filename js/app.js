@@ -227,7 +227,7 @@ function firebaseAuthForm() {
     </div>
     <form id="fbAuthForm" style="display:grid;gap:14px">
       <div class="field" data-register-only hidden>
-        <label class="field__label" for="fbName">Nome e cognome</label>
+        <label class="field__label" for="fbName">Nome e cognome <span class="muted">(facoltativo se sei stato invitato)</span></label>
         <input class="input" id="fbName" name="name" placeholder="Es. Emiliano Fasiello" autocomplete="name">
       </div>
       <div class="field" data-register-only hidden>
@@ -350,7 +350,8 @@ function authErrorMessage(err) {
     "auth/weak-password": "La password deve avere almeno 6 caratteri.",
     "auth/too-many-requests": "Troppi tentativi: riprova tra qualche minuto.",
     "auth/network-request-failed": "Rete non disponibile. Controlla la connessione.",
-    "auth/operation-not-allowed": "Attiva il provider Email/Password nella console Firebase."
+    "auth/operation-not-allowed": "Attiva il provider Email/Password nella console Firebase.",
+    "auth/missing-email": "Scrivi la tua email prima di chiedere il recupero password."
   };
   return map[code] || err?.message || "Operazione non riuscita.";
 }
@@ -640,8 +641,35 @@ document.addEventListener("click", async (e) => {
       }
 
       case "add-member":
-        openMemberModal();
+        if (state.mode === "firebase") openInviteModal();
+        else openMemberModal();
         break;
+
+      case "copy-invite": {
+        const inv = (state.invites || []).find((x) => x.id === el.dataset.id);
+        if (!inv) break;
+        try {
+          await navigator.clipboard.writeText(inviteMessage(inv));
+          toast("Messaggio di invito copiato: incollalo su WhatsApp o via email", "ok", 5000);
+        } catch {
+          toast("Copia non riuscita: apri il messaggio e copialo a mano.", "warn");
+        }
+        break;
+      }
+
+      case "delete-invite": {
+        const inv = (state.invites || []).find((x) => x.id === el.dataset.id);
+        const ok = await confirmDialog({
+          title: "Eliminare l'invito?",
+          message: `“${esc(inv?.email || "")}” non potrà più registrarsi come invitato (potrà comunque creare un account).`,
+          confirmLabel: "Elimina invito"
+        });
+        if (ok) {
+          await Store.deleteInvite(el.dataset.id);
+          toast("Invito eliminato", "ok");
+        }
+        break;
+      }
 
       case "save-fb-config":
         await saveFbConfig();
@@ -810,6 +838,64 @@ function openReminderModal(id) {
   });
 }
 
+function inviteMessage(inv) {
+  const url = `${location.origin}${location.pathname}`;
+  return (
+    `Ciao ${inv.name}, ti ho aggiunto al team del progetto su SFT Operative Platform.\n\n` +
+    `1) Apri ${url}\n` +
+    `2) Premi “Crea account”\n` +
+    `3) Registrati con questa email: ${inv.email}\n` +
+    `4) Scegli la tua password (almeno 6 caratteri)\n\n` +
+    `Ruolo nel team: ${inv.role || "Membro del team"}.\n` +
+    `Se dimentichi la password usa “Password dimenticata?” nella schermata di accesso.`
+  );
+}
+
+function openInviteModal() {
+  openModal({
+    title: "Invita un compagno",
+    body: `
+      <form id="inviteForm" class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="iName">Nome e cognome</label>
+          <input class="input" id="iName" name="name" placeholder="Es. Giulia Rossi" required>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="iEmail">Email</label>
+          <input class="input" type="email" id="iEmail" name="email" placeholder="giulia.rossi@scuola.it" required>
+          <span class="field__hint">Con questa email entrerà al primo accesso, scegliendo la propria password.</span>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="iRole">Ruolo nel team</label>
+          <select class="select" id="iRole" name="role">
+            ${ROLES.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
+          </select>
+        </div>
+        <p class="muted small span-2">Nessuna password viene creata adesso: il compagno la imposta lui al primo accesso. Dopo aver salvato, usa <b>Copia invito</b> e mandagli il messaggio.</p>
+      </form>`,
+    footer: `
+      <button class="btn btn--ghost" type="button" data-close>Annulla</button>
+      <button class="btn btn--primary" type="button" data-role="save">Crea invito</button>`,
+    onMount(panel) {
+      const form = panel.querySelector("#inviteForm");
+      panel.querySelector('[data-role="save"]').addEventListener("click", async () => {
+        const data = new FormData(form);
+        try {
+          await Store.addInvite({
+            name: data.get("name"),
+            email: data.get("email"),
+            role: data.get("role")
+          });
+          closeModal();
+          toast("Invito creato: copia il messaggio e mandalo al compagno", "ok", 5000);
+        } catch (err) {
+          toast(esc(err.message), "err");
+        }
+      });
+    }
+  });
+}
+
 function openLinkModal() {
   openModal({
     title: "Aggiungi un materiale da link",
@@ -950,6 +1036,14 @@ function closeMobileNav() {
 }
 
 $("#menuBtn")?.addEventListener("click", () => $("#sidebar")?.classList.toggle("is-open"));
+
+/* navigazione della sidebar */
+document.querySelectorAll(".nav__item").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    closeMobileNav();
+    go(btn.dataset.view);
+  });
+});
 
 document.addEventListener("focusout", () => {
   if (pendingRender) setTimeout(() => render({ force: true }), 0);

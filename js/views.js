@@ -501,10 +501,13 @@ function reminderRow(r) {
 }
 
 /* ================================================================== TEAM */
+const COPY_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.5H6.5A2 2 0 0 0 4.5 7.5V16"/></svg>`;
+
 export function renderTeam(state) {
   const online = onlineMembers(state);
   const onlineIds = new Set(online.map((p) => p.uid));
   const members = state.members || [];
+  const pendingInvites = (state.invites || []).filter((i) => i.status !== "joined");
 
   return `
   <section class="card">
@@ -512,9 +515,9 @@ export function renderTeam(state) {
       <h3>Chi sta lavorando</h3>
       <div style="display:flex;gap:8px;align-items:center">
         <span class="tag tag--green">${online.length} online</span>
-        ${state.mode === "local"
-          ? `<button class="btn btn--sm" type="button" data-action="add-member">${ICONS.plus} Aggiungi compagno</button>`
-          : `<span class="muted small">I compagni entrano con il proprio account</span>`}
+        <button class="btn btn--sm" type="button" data-action="add-member">
+          ${ICONS.plus} ${state.mode === "firebase" ? "Invita compagno" : "Aggiungi compagno"}
+        </button>
       </div>
     </div>
     <div class="card__body">
@@ -539,11 +542,47 @@ export function renderTeam(state) {
   </section>
 
   ${state.mode === "firebase"
+    ? `<section class="card">
+        <div class="card__head">
+          <h3>Inviti in attesa</h3>
+          <span class="tag ${pendingInvites.length ? "tag--amber" : ""}">${pendingInvites.length}</span>
+        </div>
+        <div class="card__body card__body--flush">
+          ${pendingInvites.length
+            ? pendingInvites.map(inviteRow).join("")
+            : `<div class="card__body"><p class="muted small">Nessun invito in attesa. Usa <b>Invita compagno</b> per aggiungere un componente: riceverà il nome e il ruolo che hai scelto e al primo accesso imposterà lui la password.</p></div>`}
+        </div>
+        <div class="card__foot">
+          <span class="muted small">Il compagno deve registrarsi con la stessa email dell'invito.</span>
+        </div>
+      </section>`
+    : ""}
+
+  ${state.mode === "firebase"
     ? `<div class="card"><div class="card__body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <span class="tag tag--brand">Modalità Firebase</span>
-        <span class="muted small">Ogni compagno crea il proprio account dalla schermata di accesso con la email del gruppo. I dati sono condivisi in tempo reale.</span>
+        <span class="muted small">Ogni compagno entra con la propria email e password. Presenza, attività e registro sono condivisi in tempo reale. Password dimenticata? Dalla schermata di accesso Firebase invia l'email di recupero.</span>
       </div></div>`
     : ""}`;
+}
+
+function inviteRow(inv) {
+  return `<div class="doc">
+    <span class="doc__icon doc__icon--doc">MAIL</span>
+    <div class="doc__main">
+      <div class="doc__name">${esc(inv.name || "Senza nome")}</div>
+      <div class="doc__meta">
+        <span class="tag tag--amber">in attesa</span>
+        <span>${esc(inv.email || "")}</span>
+        <span class="tag tag--ghost">${esc(inv.role || "Membro del team")}</span>
+        <span>· invitato da ${esc(inv.createdByName || "—")}</span>
+      </div>
+    </div>
+    <div class="doc__actions">
+      <button class="iconbtn" type="button" data-action="copy-invite" data-id="${esc(inv.id)}" title="Copia messaggio di invito">${COPY_ICON}</button>
+      <button class="iconbtn" type="button" data-action="delete-invite" data-id="${esc(inv.id)}" title="Elimina invito">${ICONS.trash}</button>
+    </div>
+  </div>`;
 }
 
 function memberCard(state, m, online) {

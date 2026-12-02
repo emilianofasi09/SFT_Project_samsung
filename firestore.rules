@@ -17,6 +17,13 @@ service cloud.firestore {
       allow write: if ok() && request.auth.uid == uid;
     }
 
+    match /invites/{id} {
+      allow read: if ok();
+      allow create: if ok();
+      allow update: if ok();
+      allow delete: if ok();
+    }
+
     match /tasks/{id} {
       allow read: if ok();
       allow create, update, delete: if ok();
