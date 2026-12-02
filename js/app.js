@@ -71,6 +71,7 @@ window.addEventListener("hashchange", () => {
     Store.setCurrentView(view);
     Store.setView(view);
     render({ force: true });
+    window.scrollTo(0, 0);
   }
 });
 
@@ -80,6 +81,7 @@ function isTyping() {
   return Boolean(el && viewRoot.contains(el) && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
+let shownView = "";
 function render({ force = false, refocus = "" } = {}) {
   if (!state.ready || suppressRender) return;
 
@@ -115,6 +117,8 @@ function render({ force = false, refocus = "" } = {}) {
   $("#onlineCount").textContent = `${online.length} online`;
 
   renderSidebar();
+  viewRoot.classList.toggle("is-entering", view !== shownView);
+  shownView = view;
   viewRoot.innerHTML = renderView(view, state, filters);
   bindView(view);
   restoreDraft(activeId);
@@ -191,6 +195,60 @@ function renderSidebar() {
 }
 
 /* ------------------------------------------------------------------ auth */
+/* la sequenza dell'ingresso: una scheda attraversa la board mentre si scorre */
+const STAGE = [
+  { title: "Qualcuno ha un'idea.", sub: "La scrive in Idee, così non si perde nella chat di gruppo." },
+  { title: "Uno se la prende.", sub: "Con il suo nome sopra e una data: si sa chi la sta facendo." },
+  { title: "Gli altri la guardano.", sub: "Passa in revisione prima di dirla finita." },
+  { title: "Fatta. E lo vedono tutti.", sub: "La barra avanza e il registro segna chi e quando." }
+];
+const STAGE_FIXED = {
+  idee: ["Video di presentazione"],
+  "in-corso": ["Prototipo dell'app"],
+  revisione: [],
+  fatto: ["Ricerca sul problema"]
+};
+let stageStep = -1;
+let landObserver = null;
+
+function setStage(step) {
+  const stage = $("#stage");
+  const card = $("#stageCard");
+  if (!stage || !card || step === stageStep) return;
+  const animate = stageStep !== -1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  stageStep = step;
+
+  stage.querySelectorAll(".stage__cap").forEach((cap, i) => cap.classList.toggle("is-on", i === step));
+
+  const first = card.getBoundingClientRect();
+  stage.querySelector(`[data-stage-col="${STATUSES[step].id}"]`).prepend(card);
+  const last = card.getBoundingClientRect();
+  if (animate && card.animate) {
+    card.animate(
+      [{ transform: `translate(${first.left - last.left}px, ${first.top - last.top}px)` }, { transform: "none" }],
+      { duration: 560, easing: "cubic-bezier(.16,1,.3,1)" }
+    );
+  }
+
+  STATUSES.forEach((s) => {
+    const n = stage.querySelectorAll(`[data-stage-col="${s.id}"] .task`).length;
+    stage.querySelector(`[data-stage-count="${s.id}"]`).textContent = n;
+    const seg = stage.querySelector(`[data-stage-seg="${s.id}"]`);
+    seg.style.flexGrow = n;
+    seg.style.minWidth = n ? "" : "0";
+  });
+}
+
+function onLandScroll() {
+  const stage = $("#stage");
+  if (!stage || authEl.hidden) return;
+  const total = Math.max(1, stage.offsetHeight - window.innerHeight);
+  const p = Math.min(1, Math.max(0, -stage.getBoundingClientRect().top / total));
+  setStage(Math.min(STAGE.length - 1, Math.floor(p * STAGE.length)));
+}
+window.addEventListener("scroll", onLandScroll, { passive: true });
+window.addEventListener("resize", onLandScroll, { passive: true });
+
 function renderAuth() {
   if (!authEl.hidden && authEl.dataset.rendered === state.mode) return;
   authEl.dataset.rendered = state.mode;
@@ -199,53 +257,97 @@ function renderAuth() {
   const isFb = state.mode === "firebase";
 
   authEl.innerHTML = `
-  <div class="auth__side">
-    <div class="brand" style="padding:0">
+  <header class="land__bar is-top">
+    <div class="brand">
       <img class="brand__mark" src="assets/sft-logo.png" alt="Solve for Tomorrow">
       <div class="brand__text"><strong>Operative Platform</strong><span>Solve for Tomorrow</span></div>
     </div>
-    <div class="auth__pitch">
-      <h2>Il posto di lavoro del vostro progetto.</h2>
-      <p>Attività, materiali, scadenze e presenza del team in un'unica piattaforma pensata per il contest Samsung.</p>
-      <button class="auth__video" type="button" data-action="play-intro-video">
-        <span class="auth__video-play" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>
-        </span>
-        <span class="auth__video-text">
-          <b>Prima volta qui? Guarda il video di presentazione</b>
-          <span>Un minuto: dashboard, attività, archivio, scadenze, team e registro.</span>
-        </span>
-      </button>
-      <ul class="auth__points">
-        <li><span class="auth__tick">✓</span><span><b>Board condivisa</b> — chi fa cosa, con priorità e scadenze.</span></li>
-        <li><span class="auth__tick">✓</span><span><b>Archivio materiali</b> — concept, slide, video, prototipi e verbali.</span></li>
-        <li><span class="auth__tick">✓</span><span><b>Presenza in tempo reale</b> — vedi chi è online e su cosa sta lavorando.</span></li>
-        <li><span class="auth__tick">✓</span><span><b>Registro delle modifiche</b> — ogni azione con autore e orario.</span></li>
-      </ul>
-    </div>
-    <div class="auth__logos">
-      <img class="lockup__samsung" src="assets/samsung-wordmark.svg" alt="Samsung">
-      <span class="lockup__sft">Solve for Tomorrow</span>
-    </div>
-    <p class="auth__legal">Progetto scolastico · Samsung Solve for Tomorrow — tecnologie per l'inclusione.</p>
-  </div>
+    <button class="btn btn--sm btn--primary" type="button" data-land-top>Entra</button>
+  </header>
 
-  <div class="auth__panel">
-    <div class="auth__card">
-      <h1>${isFb ? "Accedi al workspace" : "Entra nel workspace"}</h1>
-      <p class="muted">${isFb
-        ? "Usa la email e la password del team. Se è il tuo primo accesso, crea l'account."
-        : "Presentati: il tuo nome comparirà sulle attività e nel registro delle modifiche."}</p>
-
+  <div class="hero">
+    <h1>Cinque persone, una consegna.</h1>
+    <p class="hero__lead">Chi fa cosa, entro quando, e a che punto siete.</p>
+    <div class="auth__card" id="authCard">
+      <h2>${isFb ? "Entra con la email del team" : "Dicci chi sei"}</h2>
       ${isFb ? firebaseAuthForm() : localAuthForm()}
-
       <p class="auth__foot">
         ${isFb
-          ? "Dati condivisi su Firebase · presenza e attività in tempo reale"
-          : "Modalità locale: puoi collegare Firebase in qualsiasi momento dalla sezione Setup."}
+          ? "Primo accesso? Scegli “Crea account” e usa la email dell'invito."
+          : "Il tuo nome compare sulle attività e nel registro. I dati restano su questo dispositivo."}
       </p>
     </div>
-  </div>`;
+  </div>
+
+  <div class="say">
+    <p><span>Niente più «ma chi doveva farlo?». Ogni attività ha un nome, una data e uno stato che vedono tutti.</span></p>
+  </div>
+
+  <section class="stage" id="stage">
+    <div class="stage__pin">
+      <div class="stage__caps">
+        ${STAGE.map((s, i) => `<div class="stage__cap${i === 0 ? " is-on" : ""}">
+          <span class="hl hl--${STATUSES[i].id}">${STATUSES[i].label}</span>
+          <h3>${s.title}</h3>
+          <p>${s.sub}</p>
+        </div>`).join("")}
+      </div>
+      <div class="stage__ui" aria-hidden="true">
+        <div class="countdown__bar">
+          ${STATUSES.map((s) => `<i class="seg--${s.id}" data-stage-seg="${s.id}" style="flex:1 1 0"></i>`).join("")}
+        </div>
+        <div class="board board--demo">
+          ${STATUSES.map((s, i) => `<div class="col">
+            <div class="col__head">
+              <h4><span class="hl hl--${s.id}">${s.label}</span></h4>
+              <span class="col__count" data-stage-count="${s.id}">0</span>
+            </div>
+            <div class="col__body" data-stage-col="${s.id}">
+              ${i === 0
+                ? `<article class="task task--live" id="stageCard">
+                    <div class="task__title">Slide del pitch</div>
+                    <div class="task__meta"><span class="chip chip--alta">Alta</span><span class="task__due">${ICONS.clock}tra 9 giorni</span></div>
+                  </article>`
+                : ""}
+              ${STAGE_FIXED[s.id].map((t) => `<article class="task"><div class="task__title">${t}</div><div class="task__meta"><span class="chip">Media</span></div></article>`).join("")}
+            </div>
+          </div>`).join("")}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="more">
+    <div class="more__row"><h3>Archivio</h3><p>Concept, slide, video e verbali in un posto solo, con chi li ha caricati e quando.</p></div>
+    <div class="more__row"><h3>Scadenze</h3><p>Le tappe del progetto con i giorni che mancano, e il conto alla rovescia verso la consegna.</p></div>
+    <div class="more__row"><h3>Registro</h3><p>Ogni modifica con autore e orario: il lavoro di ciascuno si vede.</p></div>
+  </div>
+
+  <footer class="land__end">
+    <h3>Si lavora meglio quando tutti vedono la stessa cosa.</h3>
+    <button class="btn btn--primary" type="button" data-land-top>Entra nel workspace</button>
+    <p class="auth__legal">Progetto scolastico per Samsung Solve for Tomorrow: tecnologie per l'inclusione.</p>
+  </footer>`;
+
+  authEl.querySelectorAll("[data-land-top]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      authEl.querySelector("#authCard input")?.focus({ preventScroll: true });
+    })
+  );
+
+  /* il pulsante in barra serve solo quando il modulo non è più in vista */
+  const bar = authEl.querySelector(".land__bar");
+  landObserver?.disconnect();
+  if ("IntersectionObserver" in window) {
+    landObserver = new IntersectionObserver(([entry]) => bar.classList.toggle("is-top", entry.isIntersecting), { threshold: 0.2 });
+    landObserver.observe($("#authCard"));
+  } else {
+    bar.classList.remove("is-top");
+  }
+
+  stageStep = -1;
+  onLandScroll();
 
   if (isFb) bindFirebaseAuth();
   else bindLocalAuth();
@@ -254,7 +356,7 @@ function renderAuth() {
 function localAuthForm() {
   const existing = (state.members || []).filter((m) => m.uid !== state.user?.uid);
   return `
-    <form id="localAuthForm" style="display:grid;gap:14px">
+    <form id="localAuthForm" class="auth__form">
       <div class="field">
         <label class="field__label" for="authName">Nome e cognome</label>
         <input class="input" id="authName" name="name" placeholder="Es. Emiliano Fasiello" autocomplete="name" required>
@@ -265,12 +367,12 @@ function localAuthForm() {
           ${ROLES.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("")}
         </select>
       </div>
-      <button class="btn btn--primary btn--block" type="submit">Entra nella piattaforma</button>
+      <button class="btn btn--primary btn--block" type="submit">Entra</button>
     </form>
     ${existing.length
-      ? `<div style="margin-top:18px">
-          <div class="field__label" style="margin-bottom:8px">Oppure entra come</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ? `<div class="auth__alt">
+          <div class="field__label">Oppure entra come</div>
+          <div class="row">
             ${existing
               .map(
                 (m) => `<button class="btn btn--sm" type="button" data-login-uid="${esc(m.uid)}" data-login-name="${esc(m.name)}" data-login-role="${esc(m.role || "")}">
@@ -286,10 +388,10 @@ function localAuthForm() {
 function firebaseAuthForm() {
   return `
     <div class="auth__switch" id="authSwitch">
-      <button type="button" class="is-active" data-auth-tab="login">Accedi</button>
+      <button type="button" class="is-active" aria-pressed="true" data-auth-tab="login">Accedi</button>
       <button type="button" data-auth-tab="register">Crea account</button>
     </div>
-    <form id="fbAuthForm" style="display:grid;gap:14px">
+    <form id="fbAuthForm" class="auth__form">
       <div class="field" data-register-only hidden>
         <label class="field__label" for="fbName">Nome e cognome <span class="muted">(facoltativo se sei stato invitato)</span></label>
         <input class="input" id="fbName" name="name" placeholder="Es. Emiliano Fasiello" autocomplete="name">
@@ -310,7 +412,7 @@ function firebaseAuthForm() {
       </div>
       <button class="btn btn--primary btn--block" type="submit" id="fbSubmit">Accedi</button>
     </form>
-    <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px">
+    <div class="auth__links">
       <button class="btn btn--sm btn--ghost" type="button" id="fbReset">Password dimenticata?</button>
       <button class="btn btn--sm btn--ghost" type="button" id="fbLocal">Continua offline</button>
     </div>`;
@@ -359,7 +461,10 @@ function bindFirebaseAuth() {
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       mode = btn.dataset.authTab;
-      document.querySelectorAll("[data-auth-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      document.querySelectorAll("[data-auth-tab]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
       document.querySelectorAll("[data-register-only]").forEach((el) => (el.hidden = mode !== "register"));
       submit.textContent = mode === "register" ? "Crea account" : "Accedi";
     });
@@ -1219,11 +1324,28 @@ async function saveFbConfig() {
 }
 
 /* ------------------------------------------------------------------ utility */
+function setMobileNav(open) {
+  $("#sidebar")?.classList.toggle("is-open", open);
+  document.body.classList.toggle("nav-open", open);
+  $("#menuBtn")?.setAttribute("aria-expanded", String(open));
+}
 function closeMobileNav() {
-  $("#sidebar")?.classList.remove("is-open");
+  setMobileNav(false);
 }
 
-$("#menuBtn")?.addEventListener("click", () => $("#sidebar")?.classList.toggle("is-open"));
+$("#menuBtn")?.addEventListener("click", () => setMobileNav(!document.body.classList.contains("nav-open")));
+$("#scrim")?.addEventListener("click", closeMobileNav);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("nav-open")) {
+    closeMobileNav();
+    $("#menuBtn")?.focus();
+  }
+  /* le schede della board si aprono anche da tastiera */
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".task[data-action]")) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
 
 /* navigazione della sidebar */
 document.querySelectorAll(".nav__item").forEach((btn) => {
@@ -1292,7 +1414,7 @@ function applyTheme(pref = themePreference()) {
     btn.setAttribute("aria-pressed", on ? "true" : "false");
   });
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = resolved === "dark" ? "#0a0f1e" : "#1428A0";
+  if (meta) meta.content = resolved === "dark" ? "#000000" : "#ffffff";
 }
 
 function setTheme(pref) {
@@ -1326,11 +1448,11 @@ onChange(() => render());
 async function boot() {
   if (location.protocol === "file:") {
     bootEl.innerHTML = `<div class="boot__mark">SFT</div>
-      <p class="boot__text" style="max-width:420px;text-align:center;line-height:1.6">
+      <p class="boot__text">
         Per avviare la piattaforma serve un piccolo server locale.<br>
         Apri il Terminale nella cartella del progetto e lancia:<br><br>
-        <span class="mono" style="color:#fff">python3 -m http.server 5173</span><br><br>
-        poi visita <span class="mono" style="color:#fff">http://localhost:5173</span>
+        <span class="mono">python3 -m http.server 5173</span><br><br>
+        poi visita <span class="mono">http://localhost:5173</span>
       </p>`;
     return;
   }

@@ -12,6 +12,8 @@
       "**/.*",
       "**/node_modules/**",
       "README.md",
+      "PRODUCT.md",
+      "DESIGN.md",
       "avvio.sh",
       "server.py",
       "firestore.rules",

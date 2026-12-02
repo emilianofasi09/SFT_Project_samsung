@@ -61,10 +61,10 @@ const VIEW_LABELS = {
 function dueTag(ts) {
   const d = daysUntil(ts);
   if (d === null) return "";
-  if (d < 0) return `<span class="tag tag--red" style="font-size:10.5px">${Math.abs(d)} g fa</span>`;
-  if (d === 0) return `<span class="tag tag--amber" style="font-size:10.5px">oggi</span>`;
-  if (d <= 7) return `<span class="tag tag--amber" style="font-size:10.5px">tra ${d} g</span>`;
-  return `<span class="tag tag--ghost" style="font-size:10.5px">tra ${d} g</span>`;
+  if (d < 0) return `<span class="tag tag--red">${Math.abs(d)} g fa</span>`;
+  if (d === 0) return `<span class="tag tag--amber">oggi</span>`;
+  if (d <= 7) return `<span class="tag tag--amber">tra ${d} g</span>`;
+  return `<span class="tag tag--ghost">tra ${d} g</span>`;
 }
 
 function emptyState(title, text, action = "") {
@@ -78,144 +78,148 @@ function emptyState(title, text, action = "") {
 /* ================================================================== DASHBOARD */
 export function renderDashboard(state) {
   const tasks = state.tasks || [];
+  const members = state.members || [];
+  const me = state.user?.uid;
   const done = tasks.filter((t) => t.status === "fatto").length;
   const total = tasks.length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  const openReminders = (state.reminders || []).filter((r) => !r.done);
-  const soon = openReminders.filter((r) => {
-    const d = daysUntil(r.date);
-    return d !== null && d <= 7;
-  }).length;
-  const online = onlineMembers(state);
+  const byDue = (a, b) => String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999"));
+  const open = tasks.filter((t) => t.status !== "fatto");
+  const mine = open.filter((t) => t.assignee === me).sort(byDue);
+  const unassigned = open.filter((t) => !t.assignee).length;
+  const others = tasks
+    .filter((t) => (t.status === "in-corso" || t.status === "revisione") && t.assignee && t.assignee !== me)
+    .sort(byDue)
+    .slice(0, 4);
+  const online = new Map(onlineMembers(state).map((p) => [p.uid, p]));
   const deadline = state.project?.deadline;
-  const dLeft = daysUntil(deadline);
-  const inCorso = tasks.filter((t) => t.status === "in-corso" || t.status === "revisione").slice(0, 5);
-  const nextReminders = openReminders
-    .filter((r) => r.date)
+  const dLeft = deadline ? daysUntil(deadline) : null;
+  const hasDate = dLeft !== null;
+  const nextReminders = (state.reminders || [])
+    .filter((r) => !r.done && r.date)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
   const recent = (state.activity || []).slice(0, 6);
+  const dayWord = !hasDate
+    ? ""
+    : dLeft < 0
+      ? (dLeft === -1 ? "giorno di ritardo" : "giorni di ritardo")
+      : dLeft === 0
+        ? "Si consegna oggi"
+        : dLeft === 1 ? "giorno alla consegna" : "giorni alla consegna";
 
   return `
-  <section class="grid-kpi">
-    <div class="kpi kpi--brand">
-      <span class="kpi__label">Avanzamento</span>
-      <span class="kpi__value">${pct}%</span>
-      <span class="kpi__note">${done} di ${total} attività complete</span>
+  <section class="countdown${hasDate && dLeft < 0 ? " is-late" : ""}${hasDate ? "" : " countdown--nodate"}">
+    ${hasDate && dLeft !== 0 ? `<div class="countdown__num">${Math.abs(dLeft)}</div>` : ""}
+    <div class="countdown__meta">
+      ${hasDate
+        ? `<strong>${dayWord}</strong>
+           <span class="countdown__sub">${esc(fmtDateLong(deadline))}</span>`
+        : `<strong>Quando consegnate?</strong>
+           <span class="countdown__sub">Scrivi la data e qui parte il conto alla rovescia.</span>
+           <button class="btn btn--sm btn--primary" type="button" data-action="go" data-view="progetto">Imposta la data</button>`}
     </div>
-    <div class="kpi">
-      <span class="kpi__label">Documenti</span>
-      <span class="kpi__value">${(state.documents || []).length}</span>
-      <span class="kpi__note">materiali depositati</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi__label">Scadenze aperte</span>
-      <span class="kpi__value">${openReminders.length}</span>
-      <span class="kpi__note">${soon ? `<b style="color:#b45309">${soon} entro 7 giorni</b>` : "nessuna in arrivo"}</span>
-    </div>
-    <div class="kpi">
-      <span class="kpi__label">Squadra online</span>
-      <span class="kpi__value">${online.length}<span style="font-size:15px;color:#8892a6;font-weight:600"> / ${(state.members || []).length}</span></span>
-      <span class="kpi__note">${esc((state.user && state.user.name) || "")} sei tu</span>
-    </div>
+    ${total
+      ? `<div class="countdown__phase">
+          ${STATUSES.map((s) => {
+            const n = tasks.filter((t) => t.status === s.id).length;
+            return `<div><span class="hl hl--${s.id}">${s.label}</span><b>${n}</b></div>`;
+          }).join("")}
+        </div>
+        <div class="countdown__bar" aria-hidden="true">${STATUSES.map((s) => {
+          const n = tasks.filter((t) => t.status === s.id).length;
+          return n ? `<i class="seg--${s.id}" style="flex:${n}"></i>` : "";
+        }).join("")}</div>`
+      : ""}
   </section>
 
   <section class="grid-2">
-    <div style="display:grid;gap:18px;min-width:0">
+    <div class="stack">
+      <div class="card">
+        <div class="card__head">
+          <h3>Tocca a te</h3>
+          <button class="btn btn--sm" type="button" data-action="go" data-view="kanban">Apri la board</button>
+        </div>
+        <div class="card__body card__body--flush">
+          ${mine.length
+            ? mine.slice(0, 6).map((t) => miniTask(state, t, true)).join("")
+            : `<div class="card__body">${emptyState(
+                "Niente a tuo nome",
+                unassigned
+                  ? `${unassigned === 1 ? "C'è un'attività" : `Ci sono ${unassigned} attività`} senza responsabile: prendine una dalla board.`
+                  : total
+                    ? "Quando un'attività viene assegnata a te, la trovi qui."
+                    : "La board è vuota: scrivi la prima attività e assegnala a qualcuno."
+              )}</div>`}
+        </div>
+        ${mine.length > 6 ? `<div class="card__foot"><span class="muted">e altre ${mine.length - 6} nella board</span></div>` : ""}
+      </div>
 
-      <div class="countdown">
-        <div class="countdown__label">Consegna finale</div>
-        ${deadline
-          ? `<div class="countdown__num">${dLeft === null ? "—" : dLeft >= 0 ? dLeft : Math.abs(dLeft)}<small>${dLeft >= 0 ? "giorni" : "giorni fa"}</small></div>
-             <div class="countdown__sub">${esc(fmtDateLong(deadline))}</div>`
-          : `<div class="countdown__num" style="font-size:22px;letter-spacing:-.5px">Data da definire<small style="font-size:12px">giorni</small></div>
-             <div class="countdown__sub">Imposta la data di consegna nella sezione Progetto.</div>`}
-        <div class="countdown__phase">
-          ${STATUSES.map((s) => {
-            const n = tasks.filter((t) => t.status === s.id).length;
-            return `<span class="tag">${s.label} · ${n}</span>`;
+      ${others.length
+        ? `<div class="card">
+            <div class="card__head"><h3>Cosa fanno gli altri</h3></div>
+            <div class="card__body card__body--flush">${others.map((t) => miniTask(state, t)).join("")}</div>
+          </div>`
+        : ""}
+
+      <div class="card">
+        <div class="card__head">
+          <h3>Prossime scadenze</h3>
+          <button class="btn btn--sm" type="button" data-action="go" data-view="scadenze">Tutte</button>
+        </div>
+        <div class="card__body card__body--flush">
+          ${nextReminders.length
+            ? nextReminders.map(dueRow).join("")
+            : `<div class="card__body">${emptyState("Nessuna scadenza", "Aggiungi le tappe del progetto: riunioni, prove, consegne.")}</div>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="card__head">
+          <h3>Squadra</h3>
+          <button class="btn btn--sm btn--ghost" type="button" data-action="go" data-view="team">Vedi il team</button>
+        </div>
+        <div class="card__body">
+          ${members.map((m) => {
+            const p = online.get(m.uid);
+            return `<div class="pm">
+              <span class="dot ${p ? "dot--online" : "dot--offline"}"></span>
+              ${avatar(m.name, "sm")}
+              <div class="pm__name">${esc(m.name)}${m.uid === me ? ` <span class="tag">tu</span>` : ""}</div>
+              <div class="pm__where">${p ? esc(VIEW_LABELS[p.view] || "online") : "offline"}</div>
+            </div>`;
           }).join("")}
         </div>
       </div>
 
       <div class="card">
         <div class="card__head">
-          <h3>In lavorazione</h3>
-          <button class="btn btn--sm" type="button" data-action="go" data-view="kanban">Apri board ${ICONS.arrow}</button>
-        </div>
-        <div class="card__body card__body--flush">
-          ${inCorso.length
-            ? inCorso.map((t) => miniTask(state, t)).join("")
-            : `<div class="card__body">${emptyState("Niente in lavorazione", "Sposta un'attività in “In corso” dalla board per vederla qui.")}</div>`}
-        </div>
-        <div class="card__foot">
-          <span class="muted">${done}/${total} completate</span>
-          <div class="progress" style="flex:1;max-width:200px"><div class="progress__bar" style="width:${pct}%"></div></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h3>Prossime scadenze</h3>
-          <button class="btn btn--sm" type="button" data-action="go" data-view="scadenze">Tutte ${ICONS.arrow}</button>
-        </div>
-        <div class="card__body card__body--flush">
-          ${nextReminders.length
-            ? nextReminders.map(dueRow).join("")
-            : `<div class="card__body">${emptyState("Nessuna scadenza", "Aggiungi promemoria per non perdere le tappe del progetto.")}</div>`}
-        </div>
-      </div>
-    </div>
-
-    <div style="display:grid;gap:18px;min-width:0">
-      <div class="card">
-        <div class="card__head">
-          <h3>Online adesso</h3>
-          <span class="tag tag--green">${online.length}</span>
-        </div>
-        <div class="card__body">
-          ${online.length
-            ? online.map((p) => `
-              <div class="pm">
-                ${avatar(p.name, "sm")}
-                <div class="pm__name">${esc(p.name)}</div>
-                <div class="pm__where">${esc(VIEW_LABELS[p.view] || "")}</div>
-                <div class="pm__time">${relTime(p.lastSeen)}</div>
-              </div>`).join("")
-            : `<p class="muted">Nessun altro compagno collegato in questo momento.</p>`}
-        </div>
-        <div class="card__foot">
-          <span class="muted">Aggiornato ${relTime(Date.now())}</span>
-          <button class="btn btn--sm btn--ghost" type="button" data-action="go" data-view="team">Team ${ICONS.arrow}</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
           <h3>Ultime modifiche</h3>
-          <button class="btn btn--sm btn--ghost" type="button" data-action="go" data-view="attivita">Registro ${ICONS.arrow}</button>
+          <button class="btn btn--sm btn--ghost" type="button" data-action="go" data-view="attivita">Registro</button>
         </div>
         <div class="card__body card__body--flush">
           ${recent.length
             ? recent.map(feedMini).join("")
-            : `<div class="card__body">${emptyState("Ancora nessuna modifica", "Ogni azione del team comparirà qui, con autore e orario.")}</div>`}
+            : `<div class="card__body">${emptyState("Ancora nessuna modifica", "Ogni azione del team compare qui, con autore e orario.")}</div>`}
         </div>
       </div>
     </div>
   </section>`;
 }
 
-function miniTask(state, t) {
+function miniTask(state, t, mine = false) {
   const assignee = t.assignee ? memberName(state, t.assignee) : "";
+  const late = t.dueDate && daysUntil(t.dueDate) < 0 && t.status !== "fatto";
   return `<div class="mini-task${t.status === "fatto" ? " is-done" : ""}">
-    <button class="mini-task__box" type="button" data-action="toggle-task" data-id="${esc(t.id)}" aria-label="Completa">
+    <button class="mini-task__box" type="button" data-action="toggle-task" data-id="${esc(t.id)}" aria-label="Segna come completata: ${esc(t.title)}">
       ${t.status === "fatto" ? ICONS.check : ""}
     </button>
-    <div style="min-width:0">
+    <div class="mini-task__main">
       <div class="mini-task__title">${esc(t.title)}</div>
       <div class="mini-task__meta">
-        ${assignee ? `<span>${esc(assignee)}</span>` : `<span>Non assegnata</span>`}
-        ${t.dueDate ? `<span>· ${esc(fmtDate(t.dueDate))}</span>` : ""}
+        <span>${mine ? esc(statusLabel(t.status)) : assignee ? esc(assignee) : "Senza responsabile"}</span>
+        ${t.dueDate ? `<span class="${late ? "text-err" : ""}">${late ? "scaduta il " : "entro il "}${esc(fmtDate(t.dueDate))}</span>` : ""}
       </div>
     </div>
   </div>`;
@@ -239,7 +243,7 @@ function feedMini(a) {
   return `<div class="feed__item">
     <span class="feed__kind feed__kind--${esc(a.kind || "task")}">${kindIcon(a.kind)}</span>
     <div class="feed__body">
-      <div class="feed__text"><b>${esc(a.name || "Compagno")}</b> ${esc(a.action || "")}${a.detail ? ` <span style="color:#4b5563">· ${esc(a.detail)}</span>` : ""}</div>
+      <div class="feed__text"><b>${esc(a.name || "Compagno")}</b> ${esc(a.action || "")}${a.detail ? ` <span class="feed__detail">· ${esc(a.detail)}</span>` : ""}</div>
       <div class="feed__time">${fmtDateTime(a.ts)} · ${relTime(a.ts)}</div>
     </div>
   </div>`;
@@ -275,12 +279,12 @@ export function renderKanban(state, filters) {
 
   return `
   <section class="card">
-    <div class="card__body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <div class="card__body row">
       <div class="search">
         ${ICONS.search}
         <input class="input" id="taskSearch" placeholder="Cerca attività…" value="${esc(filters.taskSearch || "")}" data-filter="taskSearch">
       </div>
-      <select class="select" style="width:auto;min-width:170px" data-filter="taskAssignee">
+      <select class="select select--auto" data-filter="taskAssignee">
         <option value="">Tutti i componenti</option>
         ${memberOptions}
       </select>
@@ -294,7 +298,7 @@ export function renderKanban(state, filters) {
       const items = tasks.filter((t) => t.status === s.id);
       return `<div class="col" data-status="${s.id}">
         <div class="col__head">
-          <h4>${s.label}</h4>
+          <h4><span class="hl hl--${s.id}">${s.label}</span></h4>
           <span class="col__count">${items.length}</span>
           <button class="col__add" type="button" data-action="new-task" data-status="${s.id}" aria-label="Aggiungi">${ICONS.plus}</button>
         </div>
@@ -305,17 +309,17 @@ export function renderKanban(state, filters) {
     }).join("")}
   </section>
 
-  <p class="muted small">Trascina le schede tra le colonne per cambiarne lo stato. Ogni spostamento viene registrato nel Registro con autore e orario.</p>`;
+  <p class="muted small">Trascina una scheda in un'altra colonna per cambiarne lo stato; su telefono toccala e scegli lo stato. Ogni spostamento finisce nel Registro.</p>`;
 }
 
 function taskCard(state, t) {
   const assignee = t.assignee ? memberName(state, t.assignee) : "";
   const late = t.dueDate && daysUntil(t.dueDate) < 0 && t.status !== "fatto";
-  return `<article class="task" draggable="true" data-id="${esc(t.id)}" data-action="task-open">
+  return `<article class="task" draggable="true" tabindex="0" role="button" data-id="${esc(t.id)}" data-action="task-open">
     <div class="task__top">
       <div class="task__title">${esc(t.title)}</div>
     </div>
-    ${t.description ? `<div class="muted" style="font-size:11.6px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(t.description)}</div>` : ""}
+    ${t.description ? `<div class="task__desc">${esc(t.description)}</div>` : ""}
     <div class="task__meta">
       <span class="chip chip--${esc(t.priority || "media")}">${esc((PRIORITIES.find((p) => p.id === t.priority) || { label: "Media" }).label)}</span>
       ${t.dueDate ? `<span class="task__due ${late ? "is-late" : ""}">${ICONS.clock}${esc(fmtDate(t.dueDate))}</span>` : ""}
@@ -346,23 +350,23 @@ export function renderArchivio(state, filters) {
       <h3>Deposita materiale</h3>
       <button class="btn btn--sm" type="button" data-action="new-link">${ICONS.plus} Aggiungi link</button>
     </div>
-    <div class="card__body" style="display:grid;gap:14px">
+    <div class="card__body rows">
       <label class="dropzone" id="dropzone">
         <div class="dropzone__icon">${ICONS.upload}</div>
         <strong>Trascina qui i file del progetto</strong>
         <span>oppure clicca per sceglierli · concept, slide, video, prototipo, verbali, PDF, immagini</span>
         <input type="file" id="fileInput" multiple>
       </label>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <select class="select" style="width:auto;min-width:180px" id="uploadCategory">
+      <div class="row">
+        <select class="select select--auto" id="uploadCategory">
           ${DOC_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}
         </select>
         <span class="muted small">Destinazione: <b>${esc(storageLabel)}</b></span>
         <span class="toolbar__spacer"></span>
-        <span class="muted small">${(state.documents || []).length} materiali · ${totalSize ? fmtSize(totalSize) : "solo link"}</span>
+        <span class="muted small">${(state.documents || []).length === 1 ? "1 materiale" : `${(state.documents || []).length} materiali`} · ${totalSize ? fmtSize(totalSize) : "solo link"}</span>
       </div>
       ${hintFree
-        ? `<p class="muted small" style="line-height:1.55;background:#f8fafc;border:1px solid #eef1f7;border-radius:10px;padding:10px 12px">
+        ? `<p class="note">
             <b>A costo zero:</b> carica i file su Google Drive (o guardali su YouTube/Figma) e aggiungili con <b>Aggiungi link</b>. Il database conserva nome, categoria, autore e data; il contenuto resta su Drive, condiviso con chi ha il link.
             L'upload diretto richiede Firebase Storage (piano Blaze) oppure un endpoint Cloudflare R2.
           </p>`
@@ -376,12 +380,12 @@ export function renderArchivio(state, filters) {
   <section class="card">
     <div class="card__head">
       <h3>Materiali del progetto</h3>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="row">
         <div class="search">
           ${ICONS.search}
           <input class="input" id="docSearch" placeholder="Cerca file…" value="${esc(filters.docSearch || "")}" data-filter="docSearch">
         </div>
-        <select class="select" style="width:auto" data-filter="docCategory">
+        <select class="select select--auto" data-filter="docCategory">
           <option value="">Tutte le categorie</option>
           ${DOC_CATEGORIES.map((c) => `<option value="${c.id}" ${cat === c.id ? "selected" : ""}>${c.label}</option>`).join("")}
         </select>
@@ -418,9 +422,9 @@ function driveUploadCard(state) {
       <h3>Carica su Google Drive</h3>
       <span class="tag ${configured && folderId ? "tag--teal" : "tag--amber"}">${esc(status)}</span>
     </div>
-    <div class="card__body" style="display:grid;gap:14px">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-        <div class="field" style="flex:1;min-width:240px">
+    <div class="card__body rows">
+      <div class="row row--end">
+        <div class="field field--grow">
           <label class="field__label" for="driveFolder">Link della cartella Drive del team</label>
           <input class="input" id="driveFolder" value="${esc(folderUrl)}" placeholder="https://drive.google.com/drive/folders/…">
         </div>
@@ -435,15 +439,15 @@ function driveUploadCard(state) {
         <input type="file" id="driveInput" multiple>
       </label>
 
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <select class="select" style="width:auto;min-width:180px" id="driveCategory">
+      <div class="row">
+        <select class="select select--auto" id="driveCategory">
           ${DOC_CATEGORIES.map((c) => `<option value="${c.id}">${c.label}</option>`).join("")}
         </select>
         <span class="muted small">Serve un account Google che può modificare la cartella.</span>
       </div>
 
       ${!configured
-        ? `<p class="muted small" style="line-height:1.55;background:#f8fafc;border:1px solid #eef1f7;border-radius:10px;padding:10px 12px">
+        ? `<p class="note">
             Manca il <b>Client ID OAuth</b> di Google: si crea una volta sola in Google Cloud (istruzioni nella sezione <b>Setup</b>) e va incollato in <span class="mono">js/firebase-config.js</span>.<br>
             Se l'hai appena aggiunto, <b>ricarica la pagina</b> con <span class="mono">Cmd+Shift+R</span>: il browser tiene in memoria la versione precedente del file.
           </p>`
@@ -482,9 +486,9 @@ function docRow(d) {
       <div class="doc__meta">
         <span class="tag tag--ghost">${esc(catLabel)}</span>
         ${isLink ? `<span class="tag tag--brand">link</span>` : `<span>${esc(fmtSize(d.size))}</span>`}
-        <span>· ${esc(d.uploadedByName || "—")}</span>
-        <span>· ${fmtDate(d.createdAt)}</span>
-        ${d.description ? `<span>· ${esc(d.description)}</span>` : ""}
+        <span>${esc(d.uploadedByName || "—")}</span>
+        <span>${fmtDate(d.createdAt)}</span>
+        ${d.description ? `<span>${esc(d.description)}</span>` : ""}
       </div>
     </div>
     <div class="doc__actions">
@@ -522,10 +526,10 @@ export function renderScadenze(state, filters) {
 
   return `
   <section class="card">
-    <div class="card__body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <div class="auth__switch" style="margin:0;width:auto;gap:4px">
+    <div class="card__body row">
+      <div class="auth__switch auth__switch--inline">
         ${[["aperte", "Aperte"], ["completate", "Completate"], ["tutte", "Tutte"]]
-          .map(([id, label]) => `<button type="button" class="${mode === id ? "is-active" : ""}" data-filter="remFilter" data-value="${id}">${label}</button>`)
+          .map(([id, label]) => `<button type="button" class="${mode === id ? "is-active" : ""}" aria-pressed="${mode === id}" data-filter="remFilter" data-value="${id}">${label}</button>`)
           .join("")}
       </div>
       <span class="toolbar__spacer"></span>
@@ -550,7 +554,7 @@ function reminderRow(r) {
   return `<div class="tl ${cls}">
     <div class="tl__rail">
       <button class="tl__node" type="button" data-action="toggle-reminder" data-id="${esc(r.id)}" title="Segna come completato">
-        ${r.done ? ICONS.check : d !== null ? (d < 0 ? "!" : d) : "•"}
+        ${r.done ? ICONS.check : d !== null ? (d < 0 ? ICONS.clock : d) : ICONS.calendar}
       </button>
     </div>
     <div class="tl__main">
@@ -560,7 +564,7 @@ function reminderRow(r) {
         <span>${r.date ? esc(fmtDateLong(r.date)) : "senza data"}</span>
         ${!r.done ? dueTag(r.date) : `<span class="tag tag--green">completato</span>`}
         <span class="tag tag--ghost">${esc(r.kind || "scadenza")}</span>
-        <span>· ${esc(r.createdByName || "—")}</span>
+        <span>${esc(r.createdByName || "—")}</span>
       </div>
     </div>
     <div class="doc__actions">
@@ -584,7 +588,7 @@ export function renderTeam(state) {
   <section class="card">
     <div class="card__head">
       <h3>Chi sta lavorando</h3>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div class="row">
         <span class="tag tag--green">${online.length} online</span>
         ${canInviteMembers(state)
           ? `<button class="btn btn--sm" type="button" data-action="add-member">
@@ -595,7 +599,7 @@ export function renderTeam(state) {
     </div>
     <div class="card__body">
       ${online.length
-        ? `<div style="display:grid;gap:2px">${online
+        ? `<div>${online
             .map((p) => `<div class="pm">
               <span class="dot dot--online"></span>
               ${avatar(p.name, "sm")}
@@ -632,7 +636,7 @@ export function renderTeam(state) {
     : ""}
 
   ${state.mode === "firebase"
-    ? `<div class="card"><div class="card__body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    ? `<div class="card"><div class="card__body row">
         <span class="tag tag--brand">Modalità Firebase</span>
         <span class="muted small">Ogni compagno entra con la propria email e password. Presenza, attività e registro sono condivisi in tempo reale. Password dimenticata? Dalla schermata di accesso Firebase invia l'email di recupero.</span>
       </div></div>`
@@ -648,7 +652,7 @@ function inviteRow(inv, canManage = true) {
         <span class="tag tag--amber">in attesa</span>
         <span>${esc(inv.email || "")}</span>
         <span class="tag tag--ghost">${esc(inv.role || "Membro del team")}</span>
-        <span>· invitato da ${esc(inv.createdByName || "—")}</span>
+        <span>invitato da ${esc(inv.createdByName || "—")}</span>
       </div>
     </div>
     ${canManage
@@ -671,23 +675,23 @@ function memberCard(state, m, online) {
 
   return `<article class="member">
     <div class="member__head">
-      <span class="av av--lg" style="background:hsl(${hueOf(m.name)} 62% 46%)">${esc(initials(m.name))}</span>
+      ${avatar(m.name, "lg")}
       <div class="member__id">
-        <div class="member__name">${esc(m.name)}${isMe ? ` <span class="tag tag--brand" style="font-size:9.5px;vertical-align:middle">tu</span>` : ""}</div>
-        <div class="member__role">${esc(m.role || "Membro del team")}${m.canInvite ? ` <span class="tag tag--brand" style="font-size:9.5px">può invitare</span>` : ""}</div>
+        <div class="member__name">${esc(m.name)}${isMe ? ` <span class="tag tag--brand">tu</span>` : ""}</div>
+        <div class="member__role">${esc(m.role || "Membro del team")}${m.canInvite ? ` <span class="tag tag--brand">può invitare</span>` : ""}</div>
       </div>
     </div>
     <div class="member__state">
       <span class="dot ${online ? "dot--online" : "dot--offline"}"></span>
       <span title="${lastSeen ? esc(fmtDateTime(lastSeen)) : ""}">${esc(lastSeenLabel(online, lastSeen))}</span>
-      ${m.email ? `<span class="muted small" style="margin-left:auto;overflow:hidden;text-overflow:ellipsis">${esc(m.email)}</span>` : ""}
+      ${m.email ? `<span class="muted small">${esc(m.email)}</span>` : ""}
     </div>
     <div class="stats-mini">
       <div><b>${tasks.length}</b><span>attività</span></div>
       <div><b>${done}</b><span>chiuse</span></div>
       <div><b>${docs}</b><span>file</span></div>
     </div>
-    <div class="muted small">${acts} azioni registrate</div>
+    <div class="muted small">${acts === 1 ? "1 azione registrata" : `${acts} azioni registrate`}</div>
     ${
       isTeamLeader(state) && !isMe && m.role !== "Team leader"
         ? `<label class="perm">
@@ -718,12 +722,12 @@ export function renderAttivita(state, filters) {
   <section class="card">
     <div class="card__head">
       <h3>Registro delle modifiche</h3>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select class="select" style="width:auto" data-filter="feedUser">
+      <div class="row">
+        <select class="select select--auto" data-filter="feedUser">
           <option value="">Tutto il team</option>
           ${(state.members || []).map((m) => `<option value="${esc(m.uid)}" ${filters.feedUser === m.uid ? "selected" : ""}>${esc(m.name)}</option>`).join("")}
         </select>
-        <select class="select" style="width:auto" data-filter="feedKind">
+        <select class="select select--auto" data-filter="feedKind">
           ${kinds.map(([id, label]) => `<option value="${id}" ${filters.feedKind === id ? "selected" : ""}>${label}</option>`).join("")}
         </select>
       </div>
@@ -734,7 +738,7 @@ export function renderAttivita(state, filters) {
         : `<div class="card__body">${emptyState("Registro vuoto", "Qui viene annotato automaticamente chi ha fatto cosa e quando.")}</div>`}
     </div>
     <div class="card__foot">
-      <span class="muted">${items.length} azioni${state.mode === "firebase" ? " · sincronizzate su Firestore" : " · salvate su questo dispositivo"}</span>
+      <span class="muted">${items.length === 1 ? "1 azione" : `${items.length} azioni`}${state.mode === "firebase" ? " · sincronizzate su Firestore" : " · salvate su questo dispositivo"}</span>
     </div>
   </section>`;
 }
@@ -807,34 +811,34 @@ export function renderProgetto(state) {
             <label class="field__label" for="pTeam">Nome squadra</label>
             <input class="input" id="pTeam" name="teamName" value="${esc(p.teamName || "")}" placeholder="Es. Team Inclusione 5A">
           </div>
-          <div class="span-2" style="display:flex;justify-content:flex-end;gap:8px">
+          <div class="span-2 row row--right">
             <button class="btn btn--primary" type="submit">Salva scheda</button>
           </div>
         </form>
       </div>
     </section>
 
-    <div style="display:grid;gap:18px;min-width:0">
+    <div class="stack">
       <section class="card">
         <div class="card__head">
           <h3>Materiali richiesti</h3>
           <span class="tag">${doneCount}/${deliverables.length}</span>
         </div>
         <div class="card__body card__body--flush">
-          ${deliverables.map((d) => `<label class="check ${d.done ? "is-done" : ""}" style="padding:9px 18px">
+          ${deliverables.map((d) => `<label class="check ${d.done ? "is-done" : ""}">
             <input type="checkbox" data-deliverable="${esc(d.id)}" ${d.done ? "checked" : ""}>
             <span class="check__label">${esc(d.label)}</span>
           </label>`).join("")}
         </div>
         <div class="card__foot">
-          <div class="progress" style="flex:1"><div class="progress__bar" style="width:${pct}%"></div></div>
+          <div class="progress progress--grow"><div class="progress__bar" style="width:${pct}%"></div></div>
           <span class="muted small">${pct}%</span>
         </div>
       </section>
 
       <section class="card">
         <div class="card__head"><h3>Come vi valutano</h3></div>
-        <div class="card__body" style="display:grid;gap:12px">
+        <div class="card__body rows">
           <div class="side-note">
             <h4>Punti chiave del contest</h4>
             <ul>
@@ -910,10 +914,9 @@ service firebase.storage {
   return `
   <section class="card">
     <div class="card__head"><h3>Stato della piattaforma</h3></div>
-    <div class="card__body" style="display:grid;gap:12px">
+    <div class="card__body rows">
       <div class="badge-row">
         <span class="status-badge ${state.mode === "firebase" ? "status-badge--ok" : "status-badge--warn"}">
-          <span class="dot ${state.mode === "firebase" ? "dot--online" : "dot--idle"}"></span>
           ${state.mode === "firebase" ? "Connesso a Firebase" : "Modalità locale"}
         </span>
         <span class="status-badge ${configured ? "status-badge--ok" : "status-badge--warn"}">
@@ -926,9 +929,9 @@ service firebase.storage {
           Drive ${DRIVE_CONFIG?.clientId ? "collegabile" : "da configurare"}
         </span>
       </div>
-      ${state.warning ? `<p class="muted small" style="color:#b45309">${esc(state.warning)}</p>` : ""}
-      ${state.error ? `<p class="muted small" style="color:#c02626">${esc(state.error)}</p>` : ""}
-      <p class="muted small" style="line-height:1.6">
+      ${state.warning ? `<p class="small text-warn">${esc(state.warning)}</p>` : ""}
+      ${state.error ? `<p class="small text-err">${esc(state.error)}</p>` : ""}
+      <p class="muted small">
         ${state.mode === "firebase"
           ? "I dati sono condivisi in tempo reale tra tutti i membri del team. Presenza, attività e materiali sono sincronizzati su Firestore."
           : "Stai lavorando su questo dispositivo: i dati sono salvati nel browser (localStorage + IndexedDB). Per condividere tutto con i compagni, collega Firebase qui sotto."}
@@ -971,7 +974,7 @@ service firebase.storage {
 
     <section class="card">
       <div class="card__head"><h3>Configurazione</h3></div>
-      <div class="card__body" style="display:grid;gap:12px">
+      <div class="card__body rows">
         <div class="field">
           <label class="field__label" for="fbConfigInput">firebaseConfig (JSON o copia-incolla dalla console)</label>
           <textarea class="textarea mono" id="fbConfigInput" rows="8" placeholder='{
@@ -996,7 +999,7 @@ service firebase.storage {
           <input class="input mono" id="cfEndpoint" value="${esc(state.config.cf?.uploadEndpoint || "")}" placeholder="https://sft-upload.tuonome.workers.dev/upload">
           <span class="field__hint">Se vuoto, i file vanno su Firebase Storage. Se compilato, i file vengono inviati al tuo Worker R2.</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="row">
           <button class="btn btn--primary" type="button" data-action="save-fb-config">Salva e connetti</button>
           <button class="btn" type="button" data-action="clear-fb-config">Rimuovi configurazione</button>
         </div>
@@ -1053,13 +1056,13 @@ service firebase.storage {
 
   <section class="card">
     <div class="card__head"><h3>Repository e dati</h3></div>
-    <div class="card__body" style="display:grid;gap:14px">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <div class="card__body rows">
+      <div class="row">
         <a class="btn" href="${GITHUB_URL}" target="_blank" rel="noopener">Apri il repository GitHub</a>
         <span class="muted small">Il codice della piattaforma è versionato qui: ogni modifica del team può essere pubblicata con un commit.</span>
       </div>
       <div class="divider"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="row">
         ${state.mode === "local"
           ? `<button class="btn btn--danger" type="button" data-action="reset-local">Azzera dati locali</button>
              <span class="muted small">Cancella attività, scadenze, file e riporta la piattaforma allo stato iniziale.</span>`
