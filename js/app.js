@@ -44,6 +44,9 @@ const ROLES = [
 let currentView = "dashboard";
 let suppressRender = false;
 let pendingRender = false;
+/* Testo scritto nei campi e non ancora salvato: serve a non perderlo quando la
+   vista viene ridisegnata da un aggiornamento in tempo reale. */
+const draftFields = new Map();
 
 /* ------------------------------------------------------------------ router */
 function readHash() {
@@ -97,6 +100,9 @@ function render({ force = false, refocus = "" } = {}) {
   }
   pendingRender = false;
 
+  const activeEl = document.activeElement;
+  const activeId = activeEl && viewRoot.contains(activeEl) ? activeEl.id : "";
+
   const view = VIEWS[currentView] ? currentView : "dashboard";
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
@@ -111,6 +117,7 @@ function render({ force = false, refocus = "" } = {}) {
   renderSidebar();
   viewRoot.innerHTML = renderView(view, state, filters);
   bindView(view);
+  restoreDraft(activeId);
 
   if (refocus) {
     const el = document.getElementById(refocus);
@@ -121,6 +128,44 @@ function render({ force = false, refocus = "" } = {}) {
       el.value = val;
     }
   }
+}
+
+/* Rimette nei campi il testo non ancora salvato e riporta il cursore dove era. */
+function restoreDraft(activeId = "") {
+  const stale = [];
+  draftFields.forEach((value, id) => {
+    const el = document.getElementById(id);
+    if (!el || !viewRoot.contains(el)) {
+      stale.push(id);
+      return;
+    }
+    if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(value);
+    else if (el.value !== value) el.value = value;
+  });
+  stale.forEach((id) => draftFields.delete(id));
+
+  if (activeId) {
+    const el = document.getElementById(activeId);
+    if (el && typeof el.focus === "function") {
+      el.focus();
+      try {
+        if (typeof el.selectionStart === "number" && typeof el.value === "string") {
+          el.setSelectionRange(el.value.length, el.value.length);
+        }
+      } catch (_) {
+        /* alcuni tipi di input (date, number) non supportano il cursore */
+      }
+    }
+  }
+}
+
+/* Dimentica le bozze di un form dopo che sono state salvate davvero. */
+function clearDraft(scope) {
+  if (!scope) return;
+  Array.from(draftFields.keys()).forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || scope.contains(el)) draftFields.delete(id);
+  });
 }
 
 function renderSidebar() {
@@ -597,6 +642,7 @@ function bindProgetto() {
     };
     try {
       await Store.saveProject(patch);
+      clearDraft(form);
       toast("Scheda progetto salvata", "ok");
       render({ force: true });
     } catch (err) {
@@ -1154,6 +1200,27 @@ document.querySelectorAll(".nav__item").forEach((btn) => {
 document.addEventListener("focusout", () => {
   if (pendingRender) setTimeout(() => render({ force: true }), 0);
 });
+
+/* Registra quello che si sta scrivendo, così sopravvive a un nuovo render. */
+document.addEventListener(
+  "input",
+  (e) => {
+    const el = e.target;
+    if (!el || !el.id || !viewRoot.contains(el)) return;
+    draftFields.set(el.id, el.type === "checkbox" ? el.checked : el.value);
+  },
+  true
+);
+
+document.addEventListener(
+  "change",
+  (e) => {
+    const el = e.target;
+    if (!el || !el.id || !viewRoot.contains(el)) return;
+    draftFields.set(el.id, el.type === "checkbox" ? el.checked : el.value);
+  },
+  true
+);
 
 /* ------------------------------------------------------------------ start */
 onChange(() => render());
