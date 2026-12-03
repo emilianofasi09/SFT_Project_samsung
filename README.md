@@ -1,7 +1,7 @@
 # SFT Operative Platform
 
 Piattaforma gestionale di squadra per il progetto **Samsung Solve for Tomorrow — Tecnologie per l'inclusione**.
-Nasce per far lavorare serenamente 5 persone sullo stesso progetto: attività, materiali, scadenze, presenza online e registro delle modifiche in un unico posto.
+Nasce per far lavorare serenamente 6 persone sullo stesso progetto: attività, materiali, scadenze, presenza online e registro delle modifiche in un unico posto.
 
 Solo **HTML, CSS e JavaScript puro** (moduli ES), nessun build step, nessuna dipendenza da installare. Già predisposta per **Firebase** (Auth + Firestore + Storage) e per **Cloudflare R2** come alternativa per i file.
 

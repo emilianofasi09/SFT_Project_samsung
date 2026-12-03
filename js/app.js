@@ -269,7 +269,7 @@ function renderAuth() {
   </header>
 
   <div class="hero">
-    <h1>Cinque persone, una consegna.</h1>
+    <h1>Sei persone, una consegna.</h1>
     <p class="hero__lead">Chi fa cosa, entro quando, e a che punto siete.</p>
     <div class="auth__card" id="authCard">
       <h2>${isFb ? "Entra con la email del team" : "Dicci chi sei"}</h2>
