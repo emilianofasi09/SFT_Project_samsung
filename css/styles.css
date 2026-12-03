@@ -526,6 +526,7 @@ svg{display:block}
 .proto-hint{position:absolute;left:16px;right:16px;bottom:10px;font-size:12.5px;
   color:var(--text-2);pointer-events:none}
 .proto-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.proto-saved{font-size:12.5px;color:var(--text-2);min-height:1em}
 .proto-armed{font-size:13px;font-weight:600;color:var(--accent-ink);
   background:var(--accent-soft);border-radius:999px;padding:5px 12px}
 .btn.is-armed{background:var(--accent);color:#fff}

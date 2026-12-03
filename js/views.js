@@ -1447,6 +1447,8 @@ export function renderPrototipo(state, filters = {}) {
             </div>
 
             <div class="proto-toolbar">
+              <button class="btn btn--sm btn--primary" type="button" data-proto-action="save">Salva prototipo</button>
+              <span class="proto-saved" id="protoSaved" role="status" aria-live="polite"></span>
               <button class="btn btn--sm" type="button" data-proto-action="reset">Vista iniziale</button>
               <button class="btn btn--sm" type="button" data-proto-action="zoom-out" aria-label="Riduci la pettorina">−</button>
               <button class="btn btn--sm" type="button" data-proto-action="zoom-in" aria-label="Ingrandisci la pettorina">+</button>

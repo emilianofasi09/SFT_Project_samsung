@@ -59,6 +59,10 @@ let protoModelCache = null;
 let protoViewCache = null;
 let protoSelectedCache = "";
 let protoSaveTimer = 0;
+/* Vero finché ci sono modifiche mie non ancora scritte nel documento condiviso:
+   senza questo, il modello disegnato prima che il progetto arrivasse dalla
+   rete avrebbe la meglio su quello salvato. */
+let protoDirty = false;
 /* Testo scritto nei campi e non ancora salvato: serve a non perderlo quando la
    vista viene ridisegnata da un aggiornamento in tempo reale. */
 const draftFields = new Map();
@@ -123,7 +127,10 @@ function render({ force = false, refocus = "" } = {}) {
   const activeId = activeEl && viewRoot.contains(activeEl) ? activeEl.id : "";
 
   const view = VIEWS[currentView] ? currentView : "dashboard";
-  if (view !== "prototipo") protoModelCache = null;
+  if (view !== "prototipo") {
+    protoModelCache = null;
+    protoDirty = false;
+  }
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
 
@@ -936,26 +943,108 @@ function paintProtoArmed(armedId) {
   });
 }
 
-/* Il prototipo cambia pezzo per pezzo: si salva da solo, senza sporcare il
-   registro a ogni trascinamento. */
+const PROTO_BACKUP_KEY = "sft.proto.backup";
+
+function readProtoBackup() {
+  try {
+    const raw = localStorage.getItem(PROTO_BACKUP_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && parsed.model ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/* Copia immediata sul computer: se una scrittura non parte, il lavoro resta qui. */
+function writeProtoBackup(model) {
+  try {
+    localStorage.setItem(PROTO_BACKUP_KEY, JSON.stringify({ model, savedAt: Date.now() }));
+  } catch {
+    /* spazio pieno o localStorage bloccato: si continua comunque */
+  }
+}
+
+function protoClock(at) {
+  return new Date(at || Date.now()).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+
+function paintProtoSaveStatus(text) {
+  const el = $("#protoSaved");
+  if (el) el.textContent = text;
+}
+
+/* Salvataggio vero e proprio, usato dal pulsante e da ogni modifica. */
+async function saveProtoNow(model, { announce = false } = {}) {
+  if (!model) return false;
+  clearTimeout(protoSaveTimer);
+  protoSaveTimer = 0;
+  protoModelCache = model;
+  const payload = { ...model, savedAt: Date.now() };
+  writeProtoBackup(payload);
+  if (state.project == null) {
+    /* il documento del team non è ancora arrivato: scriverlo ora
+       cancellerebbe il lavoro degli altri */
+    paintProtoSaveStatus("Copia locale salvata, attendo i dati del team…");
+    if (announce) toast("Salvato sul dispositivo: in attesa dei dati del team", "warn");
+    return false;
+  }
+  paintProtoSaveStatus("Salvataggio…");
+  try {
+    await Store.saveProject({ prototype: payload }, { silent: true });
+    protoDirty = false;
+    paintProtoSaveStatus(`Salvato alle ${protoClock(payload.savedAt)}`);
+    if (announce) toast("Prototipo salvato", "ok");
+    return true;
+  } catch (err) {
+    paintProtoSaveStatus("Non salvato: resta la copia locale");
+    toast(`Salvataggio non riuscito: ${esc(err.message)}`, "err");
+    return false;
+  }
+}
+
+/* Il prototipo cambia pezzo per pezzo: copia locale subito, scrittura poco
+   dopo, senza sporcare il registro a ogni trascinamento. */
 function scheduleProtoSave(model) {
   protoModelCache = model;
+  protoDirty = true;
+  writeProtoBackup({ ...model, savedAt: Date.now() });
   clearTimeout(protoSaveTimer);
-  protoSaveTimer = setTimeout(async () => {
-    try {
-      await Store.saveProject({ prototype: model }, { silent: true });
-    } catch (err) {
-      toast(esc(err.message), "err");
-    }
-  }, 600);
+  protoSaveTimer = setTimeout(() => {
+    protoSaveTimer = 0;
+    saveProtoNow(protoModelCache);
+  }, 350);
 }
+
+/* Prima di chiudere o ricaricare non si aspetta il timer. */
+function flushProtoSave() {
+  if (!protoSaveTimer || !protoModelCache || state.project == null) return;
+  clearTimeout(protoSaveTimer);
+  protoSaveTimer = 0;
+  Store.saveProject({ prototype: { ...protoModelCache, savedAt: Date.now() } }, { silent: true }).catch(() => {});
+}
+
+window.addEventListener("pagehide", flushProtoSave);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushProtoSave();
+});
 
 function bindPrototipo() {
   const canvas = $("#protoCanvas");
   if (!canvas || !canvas.getContext) return;
 
+  const storedProto = state.project?.prototype || null;
+  const backup = readProtoBackup();
+  const storedAt = Number(storedProto?.savedAt) || 0;
+  const backupAt = Number(backup?.savedAt) || 0;
+  const recovered = Boolean(backup) && backupAt > storedAt + 1500 && (!protoModelCache || protoDirty);
+  const startModel = protoDirty && protoModelCache
+    ? protoModelCache
+    : recovered
+      ? backup.model
+      : (storedProto || protoModelCache);
+
   proto3d = createProto3D(canvas, {
-    model: protoModelCache || state.project?.prototype,
+    model: startModel,
     view: protoViewCache,
     selected: protoSelectedCache,
     onDragging(on) {
@@ -977,10 +1066,21 @@ function bindPrototipo() {
   protoModelCache = proto3d.getModel();
   paintProtoArmed("");
 
+  /* se il documento condiviso è più vecchio della copia locale (per esempio
+     una scrittura non era ancora partita), si riparte dalla copia e la si
+     riallinea subito */
+  if (recovered) {
+    paintProtoSaveStatus("Recuperata la copia locale…");
+    saveProtoNow(proto3d.getModel());
+  } else {
+    paintProtoSaveStatus(storedProto ? (storedAt ? `Salvato alle ${protoClock(storedAt)}` : "Salvato") : "");
+  }
+
   viewRoot.querySelectorAll("[data-proto-action]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const action = btn.dataset.protoAction;
-      if (action === "reset") proto3d?.resetView();
+      if (action === "save") saveProtoNow(proto3d ? proto3d.getModel() : protoModelCache, { announce: true });
+      else if (action === "reset") proto3d?.resetView();
       else if (action === "zoom-in") proto3d?.zoomBy(1.15);
       else if (action === "zoom-out") proto3d?.zoomBy(0.87);
       else if (action === "clear") {
