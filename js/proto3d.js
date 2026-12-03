@@ -16,6 +16,7 @@ export const CATALOG = [
   { id: "esp32cam-mb", cat: "mcu", name: "Scheda ESP32-CAM-MB", spec: "programmatore micro-USB/USB-C per caricare il codice", price: 2.5 },
   { id: "esp32s3", cat: "mcu", name: "ESP32-S3-WROOM CAM", spec: "Wi-Fi e Bluetooth, molti pin, basso consumo, 8 MB PSRAM", price: 24.9 },
   { id: "xiao-s3-sense", cat: "mcu", name: "Seeed XIAO ESP32S3 Sense", spec: "minuscola, camera e microfono integrati, da indossare", price: 18.5 },
+  { id: "esp32c3", cat: "mcu", name: "ESP32-C3", spec: "minuscolo ed economico, Bluetooth ed ESP-NOW", price: 4.9 },
   { id: "raspberry-pi", cat: "mcu", name: "Raspberry Pi Zero 2 W", spec: "mini-computer Linux: video e AI elaborati a bordo", price: 19.9 },
   { id: "ov2640-module", cat: "mcu", name: "Modulo telecamera OV2640", spec: "per ESP32-S3, sensore da 2 MP", price: 5.9 },
   { id: "pi-camera", cat: "mcu", name: "Raspberry Pi Camera Module", spec: "per Raspberry Pi Zero 2 W", price: 14.9 },
@@ -72,6 +73,8 @@ export const CATALOG = [
   { id: "slide-switch", cat: "power", name: "Interruttore a slitta miniaturizzato", spec: "accensione ON/OFF fisica", price: 0.4 },
   { id: "qi-kit", cat: "power", name: "Kit ricarica wireless Qi 5 V 1–2 A", spec: "bobina trasmettitore e ricevitore", price: 6.5 },
   { id: "pogo", cat: "power", name: "Connettore magnetico a pogo pin", spec: "2 o 4 pin, si aggancia da solo", price: 2.2 },
+  { id: "rx-coil", cat: "power", name: "Bobina ricevente wireless (RX)", spec: "incollata dentro il guscio, riceve dalla base", price: 3.5 },
+  { id: "dock-magnetic", cat: "power", name: "Base di ricarica magnetica", spec: "appoggio del guscio, allineamento con i magneti", price: 9.9 },
   { id: "lipo-2500-heat", cat: "power", name: "Batteria LiPo 3,7 V 2500 mAh (riscaldamento)", spec: "dedicata ai pannelli della pettorina", price: 12.9 },
   { id: "powerbank-5v", cat: "power", name: "Powerbank compatto 5 V", spec: "alternativa alla batteria dedicata", price: 16.9 },
 
@@ -88,6 +91,7 @@ export const CATALOG = [
   /* --------------------------------------------------- minuteria e cablaggio */
   { id: "magnets", cat: "wiring", bulk: true, name: "Magneti in neodimio N52 (10 pezzi)", spec: "dischetti o anello, auto-allineamento tipo MagSafe", price: 4 },
   { id: "wires", cat: "wiring", bulk: true, name: "Cavi al silicone 26/28 AWG (kit)", spec: "ultrasottili: centralina dietro, sensori davanti", price: 7 },
+  { id: "fpc-camera", cat: "wiring", bulk: true, name: "Cavo flat per telecamera (FPC)", spec: "dati della camera frontale fino al guscio", price: 1.9 },
   { id: "jst", cat: "wiring", bulk: true, name: "Connettori JST (kit)", spec: "batteria e moduli staccabili", price: 5 },
   { id: "screws", cat: "wiring", bulk: true, name: "Viti M2 e inserti filettati in ottone (kit)", spec: "chiusura della scocca", price: 8 },
   { id: "heatshrink", cat: "wiring", bulk: true, name: "Guaina termorestringente (kit)", spec: "isola le saldature", price: 4 },
