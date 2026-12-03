@@ -1439,6 +1439,7 @@ export function renderPrototipo(state, filters = {}) {
               <div class="proto-legend">
                 <span class="hl" style="--c:var(--accent)">Microcontrollore</span>
                 <span class="hl" style="--c:var(--s-rev)">Sensore</span>
+                <span class="hl" style="--c:var(--red)">Riscaldamento</span>
                 <span class="hl" style="--c:var(--s-fatto)">Feedback</span>
                 <span class="hl" style="--c:var(--s-idee)">Alimentazione</span>
               </div>
