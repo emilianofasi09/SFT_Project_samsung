@@ -193,7 +193,8 @@ export const PANEL_LABELS = {
   "strap-right": "spallina destra",
   "band-left": "cinturino sinistro",
   "band-right": "cinturino destro",
-  pocket: "tasca petto"
+  pocket: "tasca petto",
+  case: "nel guscio"
 };
 
 const CAT_COLORS = { mcu: "--accent", sensor: "--s-rev", heat: "--red", feedback: "--s-fatto", power: "--s-idee" };
@@ -298,7 +299,8 @@ export function normalizeModel(input) {
       free: {
         theta: clamp(Number(computerRaw.free?.theta) || 0, -180, 180),
         yFrac: clamp(Number(computerRaw.free?.yFrac) || 0, -0.45, 0.45)
-      }
+      },
+      locked: Boolean(computerRaw.locked)
     },
     battery: BATTERIES.some((b) => b.id === raw.battery) ? raw.battery : "mid",
     units: Math.max(1, Math.min(500, Math.round(Number(raw.units) || 1))),
@@ -510,7 +512,21 @@ function buildPanels(model) {
     }
   });
 
-  return { panels, geo, frontTop, backTop };
+  /* superficie del guscio: serve a posizionare i componenti dentro il computer */
+  const computer = buildComputer(model, geo);
+  const frame = computer.frame;
+  panels.push({
+    id: "case",
+    uRes: 6,
+    vRes: 5,
+    point(u, v) {
+      const across = mul(frame.side, (u - 0.5) * model.computer.w);
+      const along = mul(frame.up, (v - 0.5) * model.computer.h);
+      return add(add(add(frame.base, across), along), mul(frame.normal, model.computer.d + 0.8));
+    }
+  });
+
+  return { panels, geo, frontTop, backTop, computer };
 }
 
 /* ----------------------------------------------------- scatola del computer */
@@ -682,7 +698,7 @@ export function createProto3D(canvas, options = {}) {
       byId: new Map(built.panels.map((p) => [p.id, p])),
       geo: built.geo,
       cells,
-      computer: buildComputer(state.model, built.geo),
+      computer: built.computer,
       buckles: buildBuckles(state.model, built.geo)
     };
   }
@@ -752,6 +768,7 @@ export function createProto3D(canvas, options = {}) {
     let best = null;
 
     scene.cells.forEach((cell) => {
+      if (opts.ignorePanel && cell.panel === opts.ignorePanel) return;
       const [a, b, c, d] = cell.p;
       const hit = rayTriangle(origin, dir, a, b, c);
       const hit2 = hit || rayTriangle(origin, dir, a, c, d);
@@ -901,6 +918,21 @@ export function createProto3D(canvas, options = {}) {
       ctx.stroke();
     });
 
+    /* guscio bloccato: cornice tratteggiata sulla faccia esterna */
+    if (state.model.computer.locked) {
+      const corners = scene.computer.faces[0].p.map((point) => project(point));
+      if (corners.every((point) => point.depth > 1)) {
+        ctx.beginPath();
+        corners.forEach((point, i) => (i ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y)));
+        ctx.closePath();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     if (bay) {
       ctx.beginPath();
       bay.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -984,9 +1016,10 @@ export function createProto3D(canvas, options = {}) {
         0.25
       );
       const p = project(center);
+      const inside = state.model.parts.filter((part) => part.panel === "case").length;
       if (p.depth > 1) {
         drawLabel(
-          `Guscio ${state.model.computer.w} × ${state.model.computer.h} × ${state.model.computer.d} mm · ${batteryById(state.model.battery).mAh} mAh`,
+          `Guscio ${state.model.computer.w} × ${state.model.computer.h} × ${state.model.computer.d} mm · ${batteryById(state.model.battery).mAh} mAh${inside ? ` · ${inside} ${inside === 1 ? "componente dentro" : "componenti dentro"}` : ""}${state.model.computer.locked ? " · bloccato" : ""}`,
           p.x,
           p.y - 22
         );
@@ -999,7 +1032,7 @@ export function createProto3D(canvas, options = {}) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        state.armed ? "Tocca la pettorina per posizionare" : "Scegli un componente e tocca la pettorina",
+        state.armed ? "Tocca la pettorina, o il guscio per metterlo dentro" : "Scegli un componente e tocca la pettorina o il guscio",
         size.w / 2,
         size.h - 24
       );
@@ -1096,6 +1129,19 @@ export function createProto3D(canvas, options = {}) {
     notifyArm();
   }
 
+  /* Blocco del guscio: una volta in posizione non si sposta più per sbaglio. */
+  function setLocked(flag) {
+    const locked = Boolean(flag);
+    if (state.model.computer.locked === locked) return;
+    state.model.computer = { ...state.model.computer, locked };
+    if (drag && drag.kind === "case" && locked) {
+      drag = null;
+      setDragging(false);
+    }
+    draw();
+    notify("set");
+  }
+
   function setModel(next) {
     state.model = normalizeModel(next);
     if (state.selected && state.selected !== "computer" && !state.model.parts.some((p) => p.id === state.selected)) {
@@ -1155,14 +1201,17 @@ export function createProto3D(canvas, options = {}) {
       draw();
       notifySelect();
     } else {
-      /* il guscio si prende e si trascina: toccarlo senza trascinare lo evidenzia */
+      /* il guscio si prende e si trascina: toccarlo senza trascinare lo evidenzia.
+         Se è bloccato si può solo selezionare. */
       const spot = pick(pos.x, pos.y);
-      if (spot && spot.kind === "computer") {
+      const onCase = spot && (spot.kind === "computer" || (spot.kind === "panel" && spot.panel === "case"));
+      if (onCase) {
         if (state.selected !== "computer") {
           state.selected = "computer";
           draw();
           notifySelect();
         }
+        if (state.model.computer.locked) return;
         drag = { kind: "case", moved: false };
         setDragging(true);
         return;
@@ -1204,7 +1253,7 @@ export function createProto3D(canvas, options = {}) {
     }
 
     if (drag.kind === "case") {
-      const spot = pick(pos.x, pos.y, { ignoreCase: true });
+      const spot = pick(pos.x, pos.y, { ignoreCase: true, ignorePanel: "case" });
       if (spot && spot.kind === "panel") {
         const panel = scene.byId.get(spot.panel);
         if (panel) {
@@ -1330,6 +1379,7 @@ export function createProto3D(canvas, options = {}) {
     getView: () => ({ ...state.view }),
     isDragging: () => Boolean(drag),
     setModel,
+    setLocked,
     add: addPart,
     addAt(partId, panel, u, v) {
       if (!partById(partId)) return null;

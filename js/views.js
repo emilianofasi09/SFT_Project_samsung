@@ -1500,7 +1500,7 @@ export function renderPrototipo(state, filters = {}) {
               <div class="field span-2">
                 <label class="field__label" for="protoAnchor">Posizione sul capo</label>
                 <select class="input" id="protoAnchor" name="anchor">${anchors}</select>
-                <span class="field__hint">Scegli una posizione dal menu — si applica subito — oppure prendi il guscio sul modello e trascinalo dove vuoi: la voce passa da sola a "posizione libera".</span>
+                <span class="field__hint">Scegli una posizione dal menu — si applica subito — oppure prendi il guscio sul modello e trascinalo dove vuoi: la voce passa da sola a "posizione libera". Con un componente scelto nel catalogo, un tocco sul guscio lo mette dentro il computer.</span>
               </div>
               <div class="field">
                 <label class="field__label" for="protoCaseW">Larghezza (mm)</label>
@@ -1518,6 +1518,13 @@ export function renderPrototipo(state, filters = {}) {
                 <label class="field__label" for="protoBattery">Batteria</label>
                 <select class="input" id="protoBattery" name="battery">${batteries}</select>
                 <div id="batteryFit" style="margin-top:8px">${renderBatteryNote(model)}</div>
+              </div>
+              <div class="field span-2">
+                <label class="proto-lock">
+                  <input type="checkbox" id="protoLock" ${model.computer.locked ? "checked" : ""}>
+                  <span>Blocca il guscio</span>
+                </label>
+                <span class="field__hint">Con il blocco attivo il guscio resta fermo: trascinare il modello ruota solo la vista. La cornice tratteggiata sul guscio ricorda che è bloccato.</span>
               </div>
               <div class="field span-2">
                 <span class="field__hint">Misure già pronte:</span>
@@ -1538,7 +1545,7 @@ export function renderPrototipo(state, filters = {}) {
             <span class="tag">solo moduli sfusi</span>
           </div>
           <div class="card__body">
-            <p class="field__hint">Scegli un componente, poi tocca la pettorina: resta dove lo metti e puoi trascinarlo su tutto il capo. Materiali e minuteria non si posizionano: indicane la quantità, entrano nella stima.</p>
+            <p class="field__hint">Scegli un componente, poi tocca la pettorina — o il guscio, per metterlo dentro il computer: resta dove lo metti e puoi trascinarlo su tutto il capo. Materiali e minuteria non si posizionano: indicane la quantità, entrano nella stima.</p>
             <div class="proto-search">
               <label class="field__label" for="protoSearch">Cerca nel catalogo</label>
               <input class="input" id="protoSearch" type="search" value="${esc(searchText)}" autocomplete="off" placeholder="Nome o descrizione: ESP32, laser, GPS, batteria…">

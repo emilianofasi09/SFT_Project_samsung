@@ -930,6 +930,8 @@ function paintProtoPanels(model) {
   if (anchor && anchor.value !== model.computer.anchor) anchor.value = model.computer.anchor;
   const battery = $("#protoBattery");
   if (battery && battery.value !== model.battery) battery.value = model.battery;
+  const lock = $("#protoLock");
+  if (lock) lock.checked = Boolean(model.computer.locked);
 }
 
 function paintProtoArmed(armedId) {
@@ -1109,6 +1111,10 @@ function bindPrototipo() {
         if (ok) proto3d?.clear();
       }
     });
+  });
+
+  $("#protoLock")?.addEventListener("change", (event) => {
+    proto3d?.setLocked(event.target.checked);
   });
 
   viewRoot.querySelectorAll("[data-proto-add]").forEach((btn) => {
