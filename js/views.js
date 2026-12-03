@@ -10,8 +10,9 @@ import { STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel, DEFAULTS } from "./s
 import { GITHUB_URL, FASCIA_SITE_URL, FASCIA_REPO_URL, googleDrive as DRIVE_CONFIG } from "./firebase-config.js";
 import { folderIdFromUrl } from "./drive.js";
 import {
-  CATALOG, CATEGORIES, FORMS, FACE_LABELS,
-  normalizeModel, costOf, money, partById, categoryLabel
+  CATALOG, CATEGORIES, FABRICS, BATTERIES, CASE_ANCHORS, CASE_SIZES,
+  normalizeModel, costOf, money, partById, categoryLabel, panelLabel,
+  batteryById, fabricById, batteryFits
 } from "./proto3d.js";
 
 /* ------------------------------------------------------------------ helpers */
@@ -1255,56 +1256,64 @@ export function renderTarget(state) {
 }
 
 /* ------------------------------------------------------------------ prototipo */
-/* Contenuto della distinta base e della stima costi: viene ridisegnato da
-   js/app.js ogni volta che si sposta o si toglie un componente. */
+/* Distinta base e stima costi: viene ridisegnata da js/app.js ogni volta che
+   si sposta un componente, si cambia tessuto, guscio o batteria. */
 export function renderProtoSide(input) {
   const model = normalizeModel(input);
   const cost = costOf(model);
 
-  if (!model.parts.length) {
-    return `
-      <div class="empty">
-        <span class="empty__title">Nessun componente sul guscio</span>
-        <p>Scegli un componente dal catalogo e tocca il punto del guscio dove va montato. La distinta base e la stima dei costi si aggiornano da sole.</p>
+  const parts = model.parts.length
+    ? `<div class="proto-parts">${model.parts.map((p, i) => {
+        const info = partById(p.partId);
+        return `
+        <div class="proto-part">
+          <span class="proto-part__n">${i + 1}</span>
+          <div class="proto-part__body">
+            <b>${esc(info.name)}</b>
+            <span class="muted small">${esc(categoryLabel(info.cat))} · ${esc(panelLabel(p.panel))}</span>
+          </div>
+          <button class="btn btn--sm btn--ghost" type="button" data-proto-remove="${esc(p.id)}" aria-label="Rimuovi ${esc(info.name)} dalla pettorina">Rimuovi</button>
+        </div>`;
+      }).join("")}</div>`
+    : `<div class="empty">
+        <span class="empty__title">Nessun componente sulla pettorina</span>
+        <p>Scegli un componente dal catalogo e tocca il punto della pettorina dove va montato: davanti, dietro, su una spallina o su un cinturino.</p>
       </div>`;
-  }
 
-  const parts = model.parts.map((p, i) => {
-    const info = partById(p.partId);
-    return `
-      <div class="proto-part">
-        <span class="proto-part__n">${i + 1}</span>
-        <div class="proto-part__body">
-          <b>${esc(info.name)}</b>
-          <span class="muted small">${esc(categoryLabel(info.cat))} · ${esc(FACE_LABELS[p.face])}</span>
-        </div>
-        <button class="btn btn--sm btn--ghost" type="button" data-proto-remove="${esc(p.id)}" aria-label="Rimuovi ${esc(info.name)} dal prototipo">Rimuovi</button>
-      </div>`;
-  }).join("");
-
-  const lines = cost.lines.map((l) => `
+  const rows = cost.all.map((l) => `
       <div class="proto-cost__row">
-        <span>${esc(l.name)}</span>
+        <span>${esc(l.name)}${l.note ? ` <span class="muted small">${esc(l.note)}</span>` : ""}</span>
         <span>${l.qty}</span>
         <span>${money(l.price)}</span>
         <span>${money(l.subtotal)}</span>
       </div>`).join("");
 
   return `
-    <div class="proto-parts">${parts}</div>
+    ${parts}
     <div class="proto-cost">
-      <div class="proto-cost__row proto-cost__row--head"><span>Componente</span><span>Qtà</span><span>Prezzo</span><span>Totale</span></div>
-      ${lines}
-      <div class="proto-cost__row proto-cost__row--sum"><span>Costo per un prototipo</span><span></span><span></span><span>${money(cost.unit)}</span></div>
+      <div class="proto-cost__row proto-cost__row--head"><span>Voce</span><span>Qtà</span><span>Prezzo</span><span>Totale</span></div>
+      ${rows}
+      <div class="proto-cost__row proto-cost__row--sum"><span>Costo per una pettorina</span><span></span><span></span><span>${money(cost.unit)}</span></div>
     </div>
     <div class="proto-units">
-      <label class="field__label" for="protoUnits">Quanti prototipi realizzate</label>
+      <label class="field__label" for="protoUnits">Quante pettorine realizzate</label>
       <div class="row">
         <input class="input proto-units__input" id="protoUnits" type="number" min="1" max="500" step="1" value="${cost.units}">
         <span class="proto-units__total">Totale <b>${money(cost.total)}</b></span>
       </div>
     </div>
-    <p class="muted small">Stima indicativa: prezzi di riferimento dei componenti sfusi, senza stampa del guscio, spedizioni e IVA. Non è un preventivo.</p>`;
+    <p class="muted small">Stima indicativa: componenti sfusi, batteria, stampa del guscio e tessuto al metro. Non comprende cuciture, spedizioni e IVA.</p>`;
+}
+
+/* Avviso sul rapporto fra batteria scelta e spazio nel guscio. */
+export function renderBatteryNote(input) {
+  const model = normalizeModel(input);
+  const b = batteryById(model.battery);
+  const c = model.computer;
+  if (batteryFits(model)) {
+    return `<p class="field__hint">Entra nel guscio: la batteria (${b.w} × ${b.h} × ${b.t} mm) lascia ${c.d - b.t - 6} mm di margine in spessore.</p>`;
+  }
+  return `<p class="proto-warn">La batteria scelta (${b.w} × ${b.h} × ${b.t} mm) non entra in un guscio da ${c.w} × ${c.h} × ${c.d} mm: aumenta le misure o scegli una batteria più piccola.</p>`;
 }
 
 /* Il sito che presenta la fascia alla giuria, in cima alla sezione. */
@@ -1349,13 +1358,34 @@ export function renderFasciaSito() {
   </div>`;
 }
 
-/* Configuratore: guscio in millimetri, componenti da posizionare, costi. */
+/* Configuratore: pettorina parametrica in 3D, guscio computerizzato con
+   batteria, componenti da posizionare a mano, tessuto e stima costi. */
 export function renderPrototipo(state) {
   const model = normalizeModel((state.project || {}).prototype);
   const cost = costOf(model);
+  const fabric = fabricById(model.fabric);
 
-  const formOptions = FORMS.map((f) =>
-    `<option value="${esc(f.id)}"${f.id === model.form ? " selected" : ""}>${esc(f.label)}</option>`
+  const fabricChoices = FABRICS.map((f) => `
+      <label class="fabric${f.id === model.fabric ? " is-active" : ""}">
+        <input class="fabric__radio" type="radio" name="fabric" value="${esc(f.id)}"${f.id === model.fabric ? " checked" : ""}>
+        <span class="fabric__chip" style="--sw:rgb(${f.color.join(",")})"></span>
+        <span class="fabric__body">
+          <b>${esc(f.label)}</b>
+          <span class="muted small">${esc(f.note)}</span>
+        </span>
+        <span class="fabric__price">${money(f.pricePerM2)}/m²</span>
+      </label>`).join("");
+
+  const anchors = CASE_ANCHORS.map((a) =>
+    `<option value="${esc(a.id)}"${a.id === model.computer.anchor ? " selected" : ""}>${esc(a.label)}</option>`
+  ).join("");
+
+  const batteries = BATTERIES.map((b) =>
+    `<option value="${esc(b.id)}"${b.id === model.battery ? " selected" : ""}>${esc(b.label)} — € ${money(b.price)}</option>`
+  ).join("");
+
+  const casePresets = CASE_SIZES.map((c) =>
+    `<button class="btn btn--sm" type="button" data-proto-case="${esc(c.id)}">${esc(c.label)}</button>`
   ).join("");
 
   const catButtons = [{ id: "all", label: "Tutti" }, ...CATEGORIES].map((c, i) =>
@@ -1379,56 +1409,104 @@ export function renderPrototipo(state) {
     ${renderFasciaSito()}
 
     <div class="grid-2">
-      <section class="card">
-        <div class="card__head">
-          <h3>Guscio del prototipo</h3>
-          <span class="tag" id="protoDimTag">${model.w} × ${model.h} × ${model.d} mm</span>
-        </div>
-        <div class="card__body">
-          <div class="proto-stage">
-            <canvas id="protoCanvas" class="proto-canvas" tabindex="0" aria-label="Guscio del prototipo in 3D. Trascina per ruotare, usa la rotella per lo zoom, tocca il guscio per posizionare il componente scelto."></canvas>
-            <div class="proto-legend">
-              <span class="hl" style="--c:var(--accent)">Microcontrollore</span>
-              <span class="hl" style="--c:var(--s-rev)">Sensore</span>
-              <span class="hl" style="--c:var(--online)">Alimentazione</span>
-            </div>
-            <p class="proto-hint">Trascina per ruotare · rotella per lo zoom · trascina un componente per spostarlo</p>
+      <div class="stack">
+        <section class="card">
+          <div class="card__head">
+            <h3>Pettorina in 3D</h3>
+            <span class="tag" id="protoDimTag">torace ${model.fit.chest} mm</span>
           </div>
-
-          <div class="proto-toolbar">
-            <button class="btn btn--sm" type="button" data-proto-action="reset">Vista iniziale</button>
-            <button class="btn btn--sm" type="button" data-proto-action="zoom-out" aria-label="Riduci il modello">−</button>
-            <button class="btn btn--sm" type="button" data-proto-action="zoom-in" aria-label="Ingrandisci il modello">+</button>
-            <button class="btn btn--sm btn--ghost" type="button" data-proto-action="clear">Svuota</button>
-            <span class="proto-armed" id="protoArmed" hidden></span>
-          </div>
-
-          <form id="protoShellForm" class="form-grid" style="margin-top:20px">
-            <div class="field span-2">
-              <label class="field__label" for="protoForm">Forma del guscio</label>
-              <select class="input" id="protoForm" name="form">${formOptions}</select>
-            </div>
-            <div class="field">
-              <label class="field__label" for="protoW">Larghezza (mm)</label>
-              <input class="input" id="protoW" name="w" type="number" min="20" max="300" step="1" value="${model.w}">
-            </div>
-            <div class="field">
-              <label class="field__label" for="protoH">Altezza (mm)</label>
-              <input class="input" id="protoH" name="h" type="number" min="20" max="300" step="1" value="${model.h}">
-            </div>
-            <div class="field">
-              <label class="field__label" for="protoD">Spessore (mm)</label>
-              <input class="input" id="protoD" name="d" type="number" min="6" max="120" step="1" value="${model.d}">
-            </div>
-            <div class="field span-2">
-              <span class="field__hint">Misure esterne del guscio da disegnare e stampare in 3D. Scegliendo una forma i campi si riempiono con misure tipiche, poi puoi cambiarle.</span>
-              <div class="row row--right" style="margin-top:12px">
-                <button class="btn btn--primary" type="submit">Applica misure</button>
+          <div class="card__body">
+            <div class="proto-stage">
+              <canvas id="protoCanvas" class="proto-canvas" tabindex="0" aria-label="Pettorina del prototipo in 3D. Trascina per ruotare, usa la rotella per lo zoom, tocca il tessuto per posizionare il componente scelto."></canvas>
+              <div class="proto-legend">
+                <span class="hl" style="--c:var(--accent)">Microcontrollore</span>
+                <span class="hl" style="--c:var(--s-rev)">Sensore</span>
+                <span class="hl" style="--c:var(--online)">Alimentazione</span>
+                <span class="hl" style="--c:var(--text-2)">Guscio</span>
               </div>
+              <p class="proto-hint">Trascina per ruotare · rotella per lo zoom · trascina un componente per spostarlo</p>
             </div>
-          </form>
-        </div>
-      </section>
+
+            <div class="proto-toolbar">
+              <button class="btn btn--sm" type="button" data-proto-action="reset">Vista iniziale</button>
+              <button class="btn btn--sm" type="button" data-proto-action="zoom-out" aria-label="Riduci la pettorina">−</button>
+              <button class="btn btn--sm" type="button" data-proto-action="zoom-in" aria-label="Ingrandisci la pettorina">+</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-proto-action="clear">Svuota</button>
+              <span class="proto-armed" id="protoArmed" hidden></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h3>Pettorina e tessuto</h3>
+            <span class="tag">${esc(fabric.label)}</span>
+          </div>
+          <div class="card__body">
+            <form id="fitForm" class="form-grid">
+              <div class="field">
+                <label class="field__label" for="protoChest">Circonferenza torace (mm)</label>
+                <input class="input" id="protoChest" name="chest" type="number" min="500" max="1600" step="10" value="${model.fit.chest}">
+              </div>
+              <div class="field">
+                <label class="field__label" for="protoHeight">Altezza del capo (mm)</label>
+                <input class="input" id="protoHeight" name="height" type="number" min="240" max="620" step="10" value="${model.fit.height}">
+              </div>
+              <div class="field">
+                <label class="field__label" for="protoDepth">Profondità torace (mm)</label>
+                <input class="input" id="protoDepth" name="depth" type="number" min="140" max="420" step="10" value="${model.fit.depth}">
+              </div>
+              <div class="field span-2">
+                <span class="field__label">Tessuto</span>
+                <div class="fabric-grid" id="protoFabrics">${fabricChoices}</div>
+                <div class="row row--right" style="margin-top:14px">
+                  <button class="btn btn--primary" type="submit">Applica misure</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h3>Guscio computerizzato e batteria</h3>
+            <span class="tag">${batteryById(model.battery).mAh} mAh</span>
+          </div>
+          <div class="card__body">
+            <form id="computerForm" class="form-grid">
+              <div class="field span-2">
+                <label class="field__label" for="protoAnchor">Posizione sul capo</label>
+                <select class="input" id="protoAnchor" name="anchor">${anchors}</select>
+                <span class="field__hint">Il guscio può stare nella tasca davanti, oppure spostato davanti ai lati o dietro: il modello si aggiorna subito.</span>
+              </div>
+              <div class="field">
+                <label class="field__label" for="protoCaseW">Larghezza (mm)</label>
+                <input class="input" id="protoCaseW" name="w" type="number" min="50" max="200" step="2" value="${model.computer.w}">
+              </div>
+              <div class="field">
+                <label class="field__label" for="protoCaseH">Altezza (mm)</label>
+                <input class="input" id="protoCaseH" name="h" type="number" min="40" max="180" step="2" value="${model.computer.h}">
+              </div>
+              <div class="field">
+                <label class="field__label" for="protoCaseD">Spessore (mm)</label>
+                <input class="input" id="protoCaseD" name="d" type="number" min="10" max="70" step="1" value="${model.computer.d}">
+              </div>
+              <div class="field span-2">
+                <label class="field__label" for="protoBattery">Batteria</label>
+                <select class="input" id="protoBattery" name="battery">${batteries}</select>
+                <div id="batteryFit" style="margin-top:8px">${renderBatteryNote(model)}</div>
+              </div>
+              <div class="field span-2">
+                <span class="field__hint">Misure già pronte:</span>
+                <div class="proto-case-sizes">${casePresets}</div>
+                <div class="row row--right" style="margin-top:14px">
+                  <button class="btn btn--primary" type="submit">Applica guscio</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
 
       <div class="stack">
         <section class="card">
@@ -1437,7 +1515,7 @@ export function renderPrototipo(state) {
             <span class="tag">solo moduli sfusi</span>
           </div>
           <div class="card__body">
-            <p class="field__hint">Scegli un componente, poi tocca il guscio: il componente resta dove lo metti e puoi trascinarlo in seguito.</p>
+            <p class="field__hint">Scegli un componente, poi tocca la pettorina: resta dove lo metti e puoi trascinarlo in seguito su tutto il capo.</p>
             <div class="proto-cats">${catButtons}</div>
             <div class="proto-catalog" id="protoCatalog">${items}</div>
           </div>
@@ -1465,7 +1543,7 @@ export const VIEWS = {
   attivita: { title: "Registro", sub: "Chi ha fatto cosa e quando", render: renderAttivita },
   progetto: { title: "Progetto", sub: "Scheda per il contest", render: renderProgetto },
   target: { title: "Target", sub: "A chi è rivolto e che caratteristiche ha", render: renderTarget },
-  prototipo: { title: "Prototipo", sub: "La fascia smart: sito, guscio 3D e componenti", render: renderPrototipo },
+  prototipo: { title: "Prototipo", sub: "Pettorina 3D, guscio computerizzato e componenti", render: renderPrototipo },
   setup: { title: "Setup", sub: "Firebase, Cloudflare e dati", render: renderSetup }
 };
 

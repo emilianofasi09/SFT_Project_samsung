@@ -1,113 +1,29 @@
 /* ==========================================================================
-   Prototipazione 3D del prototipo fisico.
-   Guscio configurabile (misure in mm) e componenti — microcontrollori,
-   sensori, alimentazione — da posizionare a mano sulla superficie.
-   Nessuna libreria: proiezione prospettica disegnata su canvas 2D.
+   Prototipazione 3D della pettorina.
+   Modello parametrico del capo (pannello frontale con scollo a V, schiena,
+   spalline, cinturini laterali, tasca petto), guscio computerizzato con
+   batteria spostabile, componenti da posizionare sulla superficie e tessuto.
+   Nessuna libreria: proiezione prospettica su canvas 2D.
    ========================================================================== */
 
 /* ------------------------------------------------------------- catalogo */
 
-/* Solo componenti, nessun prodotto finito: moduli generici che si comprano
-   sfusi e si saldano. I prezzi sono stime di riferimento al dettaglio. */
+/* Solo componenti sfusi — microcontrollori, sensori, moduli — nessun
+   prodotto finito. I prezzi sono stime di riferimento al dettaglio. */
 export const CATALOG = [
-  {
-    id: "mcu-base",
-    cat: "mcu",
-    name: "Microcontrollore base",
-    spec: "Wi-Fi e Bluetooth, 30 pin, 3,3 V",
-    price: 8
-  },
-  {
-    id: "mcu-plus",
-    cat: "mcu",
-    name: "Microcontrollore avanzato",
-    spec: "doppio core, audio I2S, 8 MB di memoria",
-    price: 16.5
-  },
-  {
-    id: "mcu-tiny",
-    cat: "mcu",
-    name: "Microcontrollore minimale",
-    spec: "8 bit, consumi bassissimi, per un solo sensore",
-    price: 3.5
-  },
-  {
-    id: "sen-imu",
-    cat: "sensor",
-    name: "Accelerometro e giroscopio",
-    spec: "movimento, orientamento, cadute",
-    price: 4.5
-  },
-  {
-    id: "sen-tof",
-    cat: "sensor",
-    name: "Distanza a tempo di volo",
-    spec: "da 10 a 200 cm, ostacoli davanti",
-    price: 9
-  },
-  {
-    id: "sen-mic",
-    cat: "sensor",
-    name: "Microfono digitale",
-    spec: "voce e rumore ambientale",
-    price: 6
-  },
-  {
-    id: "sen-pulse",
-    cat: "sensor",
-    name: "Frequenza cardiaca ottica",
-    spec: "a contatto con la pelle (PPG)",
-    price: 12.5
-  },
-  {
-    id: "sen-temp",
-    cat: "sensor",
-    name: "Temperatura e umidità",
-    spec: "contesto ambientale intorno alla persona",
-    price: 4
-  },
-  {
-    id: "sen-gps",
-    cat: "sensor",
-    name: "Posizionamento GPS",
-    spec: "posizione in mare aperto, punto di ritorno",
-    price: 11.5
-  },
-  {
-    id: "sen-light",
-    cat: "sensor",
-    name: "Luce e prossimità",
-    spec: "luminosità dell'ambiente, presenza vicina",
-    price: 3.2
-  },
-  {
-    id: "sen-touch",
-    cat: "sensor",
-    name: "Tocco capacitivo",
-    spec: "un tasto senza parti meccaniche",
-    price: 2.8
-  },
-  {
-    id: "sen-vib",
-    cat: "sensor",
-    name: "Vibrazione",
-    spec: "avviso silenzioso a contatto con il corpo",
-    price: 5.5
-  },
-  {
-    id: "pow-lipo",
-    cat: "power",
-    name: "Batteria ricaricabile",
-    spec: "3,7 V, 1200 mAh, 45 × 30 mm",
-    price: 7.5
-  },
-  {
-    id: "pow-charger",
-    cat: "power",
-    name: "Modulo di ricarica",
-    spec: "USB-C o contatti magnetici, protezione della batteria",
-    price: 4.2
-  }
+  { id: "mcu-base", cat: "mcu", name: "Microcontrollore base", spec: "Wi-Fi e Bluetooth, 30 pin, 3,3 V", price: 8 },
+  { id: "mcu-plus", cat: "mcu", name: "Microcontrollore avanzato", spec: "doppio core, audio I2S, 8 MB di memoria", price: 16.5 },
+  { id: "mcu-tiny", cat: "mcu", name: "Microcontrollore minimale", spec: "8 bit, consumi bassissimi, per un solo sensore", price: 3.5 },
+  { id: "sen-imu", cat: "sensor", name: "Accelerometro e giroscopio", spec: "movimento, orientamento, cadute", price: 4.5 },
+  { id: "sen-gps", cat: "sensor", name: "Posizionamento GPS", spec: "posizione in mare aperto, punto di ritorno", price: 11.5 },
+  { id: "sen-tof", cat: "sensor", name: "Distanza a tempo di volo", spec: "da 10 a 200 cm, ostacoli davanti", price: 9 },
+  { id: "sen-mic", cat: "sensor", name: "Microfono digitale", spec: "voce e rumore ambientale", price: 6 },
+  { id: "sen-pulse", cat: "sensor", name: "Frequenza cardiaca ottica", spec: "a contatto con la pelle (PPG)", price: 12.5 },
+  { id: "sen-temp", cat: "sensor", name: "Temperatura e umidità", spec: "contesto ambientale intorno alla persona", price: 4 },
+  { id: "sen-light", cat: "sensor", name: "Luce e prossimità", spec: "luminosità e presenza vicina", price: 3.2 },
+  { id: "sen-touch", cat: "sensor", name: "Tocco capacitivo", spec: "un tasto senza parti meccaniche", price: 2.8 },
+  { id: "sen-vib", cat: "sensor", name: "Vibrazione", spec: "avviso silenzioso a contatto con il corpo", price: 5.5 },
+  { id: "pow-charger", cat: "power", name: "Modulo di ricarica", spec: "USB-C o contatti magnetici, protezione della batteria", price: 4.2 }
 ];
 
 export const CATEGORIES = [
@@ -116,22 +32,73 @@ export const CATEGORIES = [
   { id: "power", label: "Alimentazione" }
 ];
 
-/* Forme di partenza: solo gusci generici da stampare, nessun oggetto di
-   marca. Le misure si possono cambiare liberamente. */
-export const FORMS = [
-  { id: "badge", label: "Badge da taschino", w: 62, h: 96, d: 16 },
-  { id: "puck", label: "Custodia tonda (scatola)", w: 68, h: 68, d: 24 },
-  { id: "band", label: "Bracciale", w: 46, h: 40, d: 14 },
-  { id: "box", label: "Scatola tecnica", w: 92, h: 64, d: 30 }
+/* --------------------------------------------------------------- tessuti */
+export const FABRICS = [
+  {
+    id: "neoprene",
+    label: "Neoprene nero",
+    color: [44, 47, 54],
+    sheen: 0.1,
+    pricePerM2: 18,
+    note: "Liscio, idrorepellente, non traspirante: il più semplice da cucire."
+  },
+  {
+    id: "mesh",
+    label: "Mesh traspirante grigio",
+    color: [82, 88, 96],
+    sheen: 0.06,
+    pricePerM2: 9,
+    note: "Leggero e traspirante, si asciuga in fretta ma tiene meno il calore."
+  },
+  {
+    id: "reflective",
+    label: "Riflettente grigio chiaro",
+    color: [186, 192, 200],
+    sheen: 0.34,
+    pricePerM2: 26,
+    note: "Si vede di sera e con poca luce; più rigido e più caro."
+  },
+  {
+    id: "lycra",
+    label: "Lycra blu petrolio",
+    color: [40, 74, 96],
+    sheen: 0.16,
+    pricePerM2: 12,
+    note: "Molto elastica, aderente; va cucita con punti elastici."
+  }
 ];
 
-export const FACE_LABELS = {
-  front: "fronte",
-  back: "retro",
-  left: "lato sinistro",
-  right: "lato destro",
-  top: "alto",
-  bottom: "basso"
+/* -------------------------------------------------------------- batterie */
+export const BATTERIES = [
+  { id: "slim", label: "Batteria 800 mAh", mAh: 800, w: 52, h: 34, t: 8, price: 5.9 },
+  { id: "mid", label: "Batteria 1200 mAh", mAh: 1200, w: 62, h: 38, t: 10, price: 7.5 },
+  { id: "max", label: "Batteria 2200 mAh", mAh: 2200, w: 70, h: 50, t: 12, price: 11.9 }
+];
+
+/* ----------------------------------------------------- guscio computerizzato */
+export const CASE_SIZES = [
+  { id: "small", label: "Compatto 96 × 70 × 22 mm", w: 96, h: 70, d: 22 },
+  { id: "mid", label: "Standard 110 × 80 × 26 mm", w: 110, h: 80, d: 26 },
+  { id: "large", label: "Ampio 130 × 96 × 32 mm", w: 130, h: 96, d: 32 }
+];
+
+export const CASE_ANCHORS = [
+  { id: "front-center", label: "Davanti, al centro (nella tasca)", theta: 0, yFrac: -0.05, lift: 18 },
+  { id: "front-left", label: "Davanti, a sinistra", theta: -52, yFrac: 0.04, lift: 3 },
+  { id: "front-right", label: "Davanti, a destra", theta: 52, yFrac: 0.04, lift: 3 },
+  { id: "back-center", label: "Dietro, al centro", theta: 180, yFrac: -0.04, lift: 3 },
+  { id: "back-left", label: "Dietro, a sinistra", theta: 232, yFrac: 0.04, lift: 3 },
+  { id: "back-right", label: "Dietro, a destra", theta: 128, yFrac: 0.04, lift: 3 }
+];
+
+export const PANEL_LABELS = {
+  front: "davanti",
+  back: "dietro",
+  "strap-left": "spallina sinistra",
+  "strap-right": "spallina destra",
+  "band-left": "cinturino sinistro",
+  "band-right": "cinturino destro",
+  pocket: "tasca petto"
 };
 
 const CAT_COLORS = { mcu: "--accent", sensor: "--s-rev", power: "--online" };
@@ -153,28 +120,46 @@ const norm = (a) => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return mul(a, 1 / l);
 };
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const deg = (d) => (d * Math.PI) / 180;
 
-const LIGHT = norm([-0.45, 0.8, 0.55]);
+const LIGHT = norm([-0.5, 0.78, 0.55]);
 
 /* ---------------------------------------------------------------- modello */
 export function partById(id) {
   return CATALOG.find((p) => p.id === id) || null;
 }
-
+export function batteryById(id) {
+  return BATTERIES.find((b) => b.id === id) || BATTERIES[1];
+}
+export function fabricById(id) {
+  return FABRICS.find((f) => f.id === id) || FABRICS[0];
+}
 export function categoryLabel(id) {
   const c = CATEGORIES.find((x) => x.id === id);
   return c ? c.label : "Altro";
 }
+export function panelLabel(id) {
+  return PANEL_LABELS[id] || "superficie";
+}
+
+export function batteryFits(input) {
+  const model = normalizeModel(input);
+  const b = batteryById(model.battery);
+  const c = model.computer;
+  return b.w <= c.w - 6 && b.h <= c.h - 6 && b.t <= c.d - 6;
+}
 
 export function normalizeModel(input) {
   const raw = input && typeof input === "object" ? input : {};
-  const form = FORMS.some((f) => f.id === raw.form) ? raw.form : "badge";
-  const base = FORMS.find((f) => f.id === form);
-  const dim = (value, fallback, min, max) => {
+  const num = (value, fallback, min, max) => {
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? clamp(Math.round(n), min, max) : fallback;
   };
+  const fitRaw = raw.fit && typeof raw.fit === "object" ? raw.fit : {};
+  const computerRaw = raw.computer && typeof raw.computer === "object" ? raw.computer : {};
   const seen = new Set();
+
   const parts = (Array.isArray(raw.parts) ? raw.parts : [])
     .filter((p) => p && partById(p.partId))
     .map((p, i) => {
@@ -184,39 +169,81 @@ export function normalizeModel(input) {
       return {
         id,
         partId: p.partId,
-        face: FACE_LABELS[p.face] ? p.face : "front",
-        u: clamp(Number(p.u) || 0, -0.95, 0.95),
-        v: clamp(Number(p.v) || 0, -0.95, 0.95)
+        panel: PANEL_LABELS[p.panel] ? p.panel : "front",
+        u: clamp(Number(p.u) >= 0 ? Number(p.u) : 0.5, 0.02, 0.98),
+        v: clamp(Number(p.v) >= 0 ? Number(p.v) : 0.5, 0.02, 0.98)
       };
     });
 
   return {
-    form,
-    w: dim(raw.w, base.w, 20, 300),
-    h: dim(raw.h, base.h, 20, 300),
-    d: dim(raw.d, base.d, 6, 120),
+    fit: {
+      chest: num(fitRaw.chest, 900, 500, 1600),
+      height: num(fitRaw.height, 420, 240, 620),
+      depth: num(fitRaw.depth, 240, 140, 420)
+    },
+    fabric: FABRICS.some((f) => f.id === raw.fabric) ? raw.fabric : "neoprene",
+    computer: {
+      anchor: CASE_ANCHORS.some((a) => a.id === computerRaw.anchor) ? computerRaw.anchor : "front-center",
+      w: num(computerRaw.w, 110, 50, 200),
+      h: num(computerRaw.h, 80, 40, 180),
+      d: num(computerRaw.d, 26, 10, 70)
+    },
+    battery: BATTERIES.some((b) => b.id === raw.battery) ? raw.battery : "mid",
     units: Math.max(1, Math.min(500, Math.round(Number(raw.units) || 1))),
     parts
   };
 }
 
-/* Stima: ogni componente posizionato vale una unità; il totale moltiplica
-   per le unità che il team prevede di realizzare. */
+/* Stima: componenti posizionati + batteria + stampa del guscio + tessuto. */
 export function costOf(input) {
   const model = normalizeModel(input);
+  const battery = batteryById(model.battery);
+  const fabric = fabricById(model.fabric);
+
   const counts = new Map();
   model.parts.forEach((p) => counts.set(p.partId, (counts.get(p.partId) || 0) + 1));
-
   const lines = [...counts.entries()]
     .map(([partId, qty]) => {
       const part = partById(partId);
-      return { partId, name: part.name, qty, price: part.price, subtotal: round2(qty * part.price) };
+      return { kind: "part", id: partId, name: part.name, qty, price: part.price, subtotal: round2(qty * part.price) };
     })
     .sort((a, b) => b.subtotal - a.subtotal);
 
-  const unit = round2(lines.reduce((sum, l) => sum + l.subtotal, 0));
+  const volumeCm3 = (model.computer.w * model.computer.h * model.computer.d) / 1000;
+  const computer = {
+    kind: "computer",
+    name: "Stampa del guscio computerizzato",
+    qty: 1,
+    price: round2(volumeCm3 * 0.05),
+    subtotal: round2(volumeCm3 * 0.05),
+    note: `${Math.round(volumeCm3)} cm³`
+  };
+
+  const areaCm2 = (model.fit.chest / 10) * (model.fit.height / 10) * 1.2;
+  const fabricLine = {
+    kind: "fabric",
+    name: `Tessuto: ${fabric.label}`,
+    qty: 1,
+    price: round2((areaCm2 / 10000) * fabric.pricePerM2),
+    subtotal: round2((areaCm2 / 10000) * fabric.pricePerM2),
+    note: `${(areaCm2 / 10000).toFixed(2)} m²`
+  };
+
+  const batteryLine = {
+    kind: "battery",
+    name: battery.label,
+    qty: 1,
+    price: battery.price,
+    subtotal: battery.price,
+    note: `${battery.mAh} mAh`
+  };
+
+  const all = [...lines, batteryLine, computer, fabricLine];
+  const unit = round2(all.reduce((sum, l) => sum + l.subtotal, 0));
   return {
     lines,
+    extras: [batteryLine, computer, fabricLine],
+    all,
     count: model.parts.length,
     unit,
     units: model.units,
@@ -228,41 +255,220 @@ export function money(n) {
   return `${round2(Number(n) || 0).toFixed(2).replace(".", ",")} €`;
 }
 
-/* ----------------------------------------------------------- geometria */
-function faceFrame(face, model) {
-  const hw = model.w / 2;
-  const hh = model.h / 2;
-  const hd = model.d / 2;
-  switch (face) {
-    case "front":
-      return { center: [0, 0, hd], uAxis: [1, 0, 0], vAxis: [0, 1, 0], normal: [0, 0, 1], hu: hw, hv: hh };
-    case "back":
-      return { center: [0, 0, -hd], uAxis: [-1, 0, 0], vAxis: [0, 1, 0], normal: [0, 0, -1], hu: hw, hv: hh };
-    case "right":
-      return { center: [hw, 0, 0], uAxis: [0, 0, -1], vAxis: [0, 1, 0], normal: [1, 0, 0], hu: hd, hv: hh };
-    case "left":
-      return { center: [-hw, 0, 0], uAxis: [0, 0, 1], vAxis: [0, 1, 0], normal: [-1, 0, 0], hu: hd, hv: hh };
-    case "top":
-      return { center: [0, hh, 0], uAxis: [1, 0, 0], vAxis: [0, 0, -1], normal: [0, 1, 0], hu: hw, hv: hd };
-    default:
-      return { center: [0, -hh, 0], uAxis: [1, 0, 0], vAxis: [0, 0, 1], normal: [0, -1, 0], hu: hw, hv: hd };
+/* ---------------------------------------------------------- geometria capo */
+function ellipsePerimeter(a, b) {
+  const h = ((a - b) * (a - b)) / ((a + b) * (a + b));
+  return Math.PI * (a + b) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+}
+
+/* il torace è dato come circonferenza: si ricava il semiasse frontale */
+function solveRadiusA(circumference, b) {
+  if (ellipsePerimeter(b, b) >= circumference) return b;
+  let lo = b;
+  let hi = circumference / 2;
+  for (let i = 0; i < 44; i++) {
+    const mid = (lo + hi) / 2;
+    if (ellipsePerimeter(mid, b) < circumference) lo = mid;
+    else hi = mid;
   }
+  return (lo + hi) / 2;
 }
 
-function faceCorners(f) {
-  return [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1]
-  ].map(([su, sv]) => add(f.center, add(mul(f.uAxis, su * f.hu), mul(f.vAxis, sv * f.hv))));
+function buildGeometry(model) {
+  const b = model.fit.depth / 2;
+  return { a: solveRadiusA(model.fit.chest, b), b, H: model.fit.height };
 }
 
-function pointOnFace(f, u, v, lift = 1.4) {
-  return add(
-    f.center,
-    add(mul(f.uAxis, u * f.hu), add(mul(f.vAxis, v * f.hv), mul(f.normal, lift)))
-  );
+function surfPoint(geo, theta, y, lift = 0) {
+  const s = Math.sin(theta);
+  const c = Math.cos(theta);
+  const nx = s / geo.a;
+  const nz = c / geo.b;
+  const nl = Math.hypot(nx, nz) || 1;
+  return [geo.a * s + (nx / nl) * lift, y, geo.b * c + (nz / nl) * lift];
+}
+
+function buildPanels(model) {
+  const geo = buildGeometry(model);
+  const H = geo.H;
+  const frontTH = deg(80);
+  const neck = H * 0.3;
+  const frontTop = (th) => H / 2 - neck * Math.pow(Math.max(0, 1 - Math.abs(th) / frontTH), 1.5);
+  const backTop = () => H / 2 - H * 0.03;
+  const panels = [];
+
+  /* davanti: due metà che salgono verso le spalle, scollo a V al centro */
+  panels.push({
+    id: "front",
+    uRes: 20,
+    vRes: 12,
+    point(u, v) {
+      const th = -frontTH + 2 * frontTH * u;
+      const yb = -H / 2;
+      const yt = frontTop(th);
+      return surfPoint(geo, th, yb + (yt - yb) * v, 0);
+    }
+  });
+
+  /* dietro */
+  panels.push({
+    id: "back",
+    uRes: 20,
+    vRes: 12,
+    point(u, v) {
+      const th = deg(100) + deg(160) * u;
+      const yb = -H / 2;
+      const yt = backTop();
+      return surfPoint(geo, th, yb + (yt - yb) * v, 0);
+    }
+  });
+
+  /* spalline: nastro che passa sopra la spalla dal davanti al dietro */
+  const makeStrap = (sign) => {
+    const thF = sign * deg(58);
+    const A = surfPoint(geo, thF, frontTop(thF), 2);
+    const thB = deg(180) - sign * deg(58);
+    const B = surfPoint(geo, thB, backTop(), 2);
+    const mid = lerp3(A, B, 0.5);
+    mid[1] = H / 2 + H * 0.16;
+    const bez = (t) => {
+      const it = 1 - t;
+      return [
+        it * it * A[0] + 2 * it * t * mid[0] + t * t * B[0],
+        it * it * A[1] + 2 * it * t * mid[1] + t * t * B[1],
+        it * it * A[2] + 2 * it * t * mid[2] + t * t * B[2]
+      ];
+    };
+    const width = 46;
+    return {
+      id: sign < 0 ? "strap-left" : "strap-right",
+      uRes: 4,
+      vRes: 14,
+      point(u, v) {
+        const t = v;
+        const p = bez(t);
+        const tangent = norm(sub(bez(Math.min(1, t + 0.02)), bez(Math.max(0, t - 0.02))));
+        let across = cross([0, 1, 0], tangent);
+        if (Math.hypot(across[0], across[1], across[2]) < 1e-5) across = [1, 0, 0];
+        across = norm(across);
+        return add(p, mul(across, (u - 0.5) * width));
+      }
+    };
+  };
+  panels.push(makeStrap(-1));
+  panels.push(makeStrap(1));
+
+  /* cinturini laterali con fibbia */
+  const makeBand = (sign) => ({
+    id: sign < 0 ? "band-left" : "band-right",
+    uRes: 5,
+    vRes: 3,
+    point(u, v) {
+      const th = sign * deg(90) + (u - 0.5) * deg(34);
+      const y = -H * 0.3 + H * 0.16 * v;
+      return surfPoint(geo, th, y, 3);
+    }
+  });
+  panels.push(makeBand(-1));
+  panels.push(makeBand(1));
+
+  /* tasca sul petto, rilevata rispetto al pannello frontale */
+  panels.push({
+    id: "pocket",
+    uRes: 8,
+    vRes: 8,
+    point(u, v) {
+      const th = deg(-24) + deg(48) * u;
+      const y = -H * 0.2 + H * 0.28 * v;
+      return surfPoint(geo, th, y, 16);
+    }
+  });
+
+  return { panels, geo, frontTop, backTop };
+}
+
+/* ----------------------------------------------------- scatola del computer */
+function buildBox(center, normal, w, h, d) {
+  const n = norm(normal);
+  const up = [0, 1, 0];
+  let side = cross(up, n);
+  if (Math.hypot(side[0], side[1], side[2]) < 1e-5) side = [1, 0, 0];
+  side = norm(side);
+  const upv = norm(cross(n, side));
+  const hw = w / 2;
+  const hh = h / 2;
+  const corner = (su, sv, sd) =>
+    add(add(add(center, mul(side, su * hw)), mul(upv, sv * hh)), mul(n, sd * d));
+
+  const faces = [
+    [corner(-1, -1, 1), corner(1, -1, 1), corner(1, 1, 1), corner(-1, 1, 1), n],
+    [corner(1, -1, 0), corner(-1, -1, 0), corner(-1, 1, 0), corner(1, 1, 0), mul(n, -1)],
+    [corner(-1, -1, 0), corner(-1, -1, 1), corner(-1, 1, 1), corner(-1, 1, 0), mul(side, -1)],
+    [corner(1, -1, 1), corner(1, -1, 0), corner(1, 1, 0), corner(1, 1, 1), side],
+    [corner(-1, 1, 1), corner(1, 1, 1), corner(1, 1, 0), corner(-1, 1, 0), upv],
+    [corner(-1, -1, 0), corner(1, -1, 0), corner(1, -1, 1), corner(-1, -1, 1), mul(upv, -1)]
+  ];
+  return {
+    faces: faces.map(([a, b, c, d, nrm]) => ({ p: [a, b, c, d], normal: nrm })),
+    frame: { base: center, normal: n, side, up: upv }
+  };
+}
+
+function buildComputer(model, geo) {
+  const anchor = CASE_ANCHORS.find((x) => x.id === model.computer.anchor) || CASE_ANCHORS[0];
+  const theta = deg(anchor.theta);
+  const y = anchor.yFrac * geo.H;
+  const base = surfPoint(geo, theta, y, anchor.lift);
+  const normal = norm([Math.sin(theta) / geo.a, 0, Math.cos(theta) / geo.b]);
+  const box = buildBox(base, normal, model.computer.w, model.computer.h, model.computer.d);
+  return { anchor, base, normal, faces: box.faces, frame: box.frame };
+}
+
+function buildBuckles(model, geo) {
+  const H = geo.H;
+  const out = [];
+  [-1, 1].forEach((sign) => {
+    const theta = sign * deg(90);
+    const base = surfPoint(geo, theta, -H * 0.22, 5);
+    const normal = norm([Math.sin(theta) / geo.a, 0, Math.cos(theta) / geo.b]);
+    out.push(...buildBox(base, normal, 14, 30, 9).faces);
+  });
+  return out;
+}
+
+/* --------------------------------------------------------- celle dei pannelli */
+function panelCells(panel) {
+  const cells = [];
+  const grid = [];
+  for (let i = 0; i <= panel.uRes; i++) {
+    grid[i] = [];
+    for (let j = 0; j <= panel.vRes; j++) grid[i][j] = panel.point(i / panel.uRes, j / panel.vRes);
+  }
+  for (let i = 0; i < panel.uRes; i++) {
+    for (let j = 0; j < panel.vRes; j++) {
+      cells.push({
+        panel: panel.id,
+        p: [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]],
+        u: i / panel.uRes,
+        v: j / panel.vRes,
+        du: 1 / panel.uRes,
+        dv: 1 / panel.vRes
+      });
+    }
+  }
+  return cells;
+}
+
+function panelPoint(panel, u, v) {
+  return panel.point(clamp(u, 0.001, 0.999), clamp(v, 0.001, 0.999));
+}
+
+function panelNormal(panel, u, v) {
+  const e = 0.01;
+  const p = panelPoint(panel, u, v);
+  const du = sub(panelPoint(panel, Math.min(0.999, u + e), v), panelPoint(panel, Math.max(0.001, u - e), v));
+  const dv = sub(panelPoint(panel, u, Math.min(0.999, v + e)), panelPoint(panel, u, Math.max(0.001, v - e)));
+  return norm(cross(du, dv));
 }
 
 function parseColor(value, fallback) {
@@ -270,11 +476,7 @@ function parseColor(value, fallback) {
   if (v.startsWith("#")) {
     const hex = v.slice(1);
     if (hex.length === 3) {
-      return [
-        parseInt(hex[0] + hex[0], 16),
-        parseInt(hex[1] + hex[1], 16),
-        parseInt(hex[2] + hex[2], 16)
-      ];
+      return [parseInt(hex[0] + hex[0], 16), parseInt(hex[1] + hex[1], 16), parseInt(hex[2] + hex[2], 16)];
     }
     if (hex.length >= 6) {
       return [
@@ -310,24 +512,23 @@ export function createProto3D(canvas, options = {}) {
     selected: options.selected || "",
     armed: "",
     view: {
-      yaw: Number(options.view?.yaw) || -0.62,
-      pitch: Number(options.view?.pitch) || 0.42,
-      zoom: Number(options.view?.zoom) || 1
+      yaw: Number(options.view?.yaw) || 0.42,
+      pitch: Number(options.view?.pitch) || 0.14,
+      zoom: clamp(Number(options.view?.zoom) || 1, 0.55, 2.6)
     }
   };
 
   const size = { w: 0, h: 0, dpr: 1 };
   let cam = null;
+  let scene = null;
   let markers = [];
   let hover = "";
   let drag = null;
-  let observer = null;
   let disposed = false;
+  let observer = null;
 
   const notify = (reason) => {
-    if (typeof options.onModelChange === "function") {
-      options.onModelChange(normalizeModel(state.model), reason);
-    }
+    if (typeof options.onModelChange === "function") options.onModelChange(normalizeModel(state.model), reason);
   };
   const notifySelect = () => {
     if (typeof options.onSelect === "function") options.onSelect(state.selected);
@@ -340,11 +541,28 @@ export function createProto3D(canvas, options = {}) {
     if (typeof options.onDragging === "function") options.onDragging(on);
   };
 
+  function rebuildScene() {
+    const built = buildPanels(state.model);
+    const cells = [];
+    built.panels.forEach((panel, index) => {
+      panelCells(panel).forEach((cell) => cells.push({ ...cell, priority: index }));
+    });
+    scene = {
+      panels: built.panels,
+      byId: new Map(built.panels.map((p) => [p.id, p])),
+      geo: built.geo,
+      cells,
+      computer: buildComputer(state.model, built.geo),
+      buckles: buildBuckles(state.model, built.geo)
+    };
+  }
+
   /* ---- camera ---- */
   function updateCamera() {
-    const m = state.model;
-    const radius = Math.max(14, Math.hypot(m.w, m.h, m.d) / 2);
-    const dist = (radius * 4.2) / state.view.zoom;
+    if (!scene) rebuildScene();
+    const geo = scene.geo;
+    const radius = Math.max(80, Math.hypot(geo.a, geo.H / 2) * 1.02);
+    const dist = (radius * 3.3) / state.view.zoom;
     const camDir = norm([
       Math.sin(state.view.yaw) * Math.cos(state.view.pitch),
       Math.sin(state.view.pitch),
@@ -358,7 +576,7 @@ export function createProto3D(canvas, options = {}) {
       zAxis: camDir,
       xAxis,
       yAxis: norm(cross(camDir, xAxis)),
-      focal: Math.min(size.w, size.h) / 2 / Math.tan(0.3),
+      focal: Math.min(size.w, size.h) / 2 / Math.tan(0.32),
       cx: size.w / 2,
       cy: size.h / 2
     };
@@ -379,98 +597,200 @@ export function createProto3D(canvas, options = {}) {
     return { origin: cam.camPos, dir };
   }
 
-  /* punto sotto il puntatore: quale faccia e in che posizione (u,v) */
-  function pickFace(px, py) {
-    if (!cam) return null;
+  /* intersezione raggio-triangolo (Möller–Trumbore semplificato) */
+  function rayTriangle(origin, dir, a, b, c) {
+    const e1 = sub(b, a);
+    const e2 = sub(c, a);
+    const p = cross(dir, e2);
+    const det = dot(e1, p);
+    if (Math.abs(det) < 1e-7) return null;
+    const inv = 1 / det;
+    const t0 = sub(origin, a);
+    const uu = dot(t0, p) * inv;
+    if (uu < -0.001 || uu > 1.001) return null;
+    const q = cross(t0, e1);
+    const vv = dot(dir, q) * inv;
+    if (vv < -0.001 || uu + vv > 1.001) return null;
+    const t = dot(e2, q) * inv;
+    return t > 0.1 ? { t, u: uu, v: vv } : null;
+  }
+
+  /* punto del capo sotto il puntatore: pannello + coordinate, oppure il guscio */
+  function pick(px, py) {
+    if (!cam || !scene) return null;
     const { origin, dir } = rayFrom(px, py);
     let best = null;
-    Object.keys(FACE_LABELS).forEach((face) => {
-      const f = faceFrame(face, state.model);
-      const denom = dot(dir, f.normal);
-      if (denom >= -1e-4) return; // faccia non rivolta verso la camera
-      const t = dot(sub(f.center, origin), f.normal) / denom;
-      if (t <= 0) return;
-      const hit = add(origin, mul(dir, t));
-      const du = dot(sub(hit, f.center), f.uAxis);
-      const dv = dot(sub(hit, f.center), f.vAxis);
-      if (Math.abs(du) > f.hu || Math.abs(dv) > f.hv) return;
-      if (!best || t < best.t) {
-        best = { face, t, u: clamp(du / f.hu, -0.92, 0.92), v: clamp(dv / f.hv, -0.92, 0.92) };
+
+    scene.cells.forEach((cell) => {
+      const [a, b, c, d] = cell.p;
+      const hit = rayTriangle(origin, dir, a, b, c);
+      const hit2 = hit || rayTriangle(origin, dir, a, c, d);
+      if (!hit2) return;
+      if (!best || hit2.t < best.t) {
+        let lu = hit2.u;
+        let lv = hit2.v;
+        if (!hit) {
+          /* secondo triangolo: a, c, d */
+          lu = 1 - hit2.u - hit2.v;
+          lv = hit2.u;
+        }
+        best = {
+          kind: "panel",
+          t: hit2.t,
+          panel: cell.panel,
+          u: clamp(cell.u + lu * cell.du, 0.005, 0.995),
+          v: clamp(cell.v + lv * cell.dv, 0.005, 0.995)
+        };
       }
     });
+
+    scene.computer.faces.forEach((face) => {
+      const [a, b, c, d] = face.p;
+      const hit = rayTriangle(origin, dir, a, b, c) || rayTriangle(origin, dir, a, c, d);
+      if (hit && (!best || hit.t < best.t)) best = { kind: "computer", t: hit.t };
+    });
+
     return best;
   }
 
   /* ---- disegno ---- */
   function draw() {
     if (disposed || !ctx || !size.w || !size.h) return;
+    if (!scene) rebuildScene();
     updateCamera();
 
     const css = getComputedStyle(canvas);
     const read = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    const base = parseColor(read("--tile-2", "#e8e8ed"), [232, 232, 237]);
     const edge = read("--line", "#d2d2d7");
     const surface = read("--surface", "#ffffff");
     const text = read("--text", "#1d1d1f");
     const muted = read("--text-2", "#6e6e73");
     const accent = read("--accent", "#2a3cff");
     const font = read("--font", "system-ui");
+    const fabric = fabricById(state.model.fabric);
 
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     ctx.clearRect(0, 0, size.w, size.h);
     ctx.lineJoin = "round";
 
-    const faces = Object.keys(FACE_LABELS)
-      .map((face) => {
-        const f = faceFrame(face, state.model);
-        const corners = faceCorners(f).map(project);
-        return {
-          face,
-          f,
-          lit: Math.max(0, dot(f.normal, LIGHT)),
-          visible: dot(f.normal, cam.zAxis) > 0.002,
-          corners,
-          depth: corners.reduce((s, p) => s + p.depth, 0) / 4
-        };
-      })
-      .filter((x) => x.visible)
-      .sort((a, b) => b.depth - a.depth);
+    const shade = (normal, base, sheen, interior) => {
+      const lit = Math.max(0, dot(normal, LIGHT));
+      const k = (interior ? 0.45 : 0.5) + 0.85 * lit;
+      const spec = sheen * Math.pow(lit, 3) * 255;
+      /* la fodera interna è più chiara: così si legge lo scollo a V */
+      const tone = interior ? base.map((ch) => Math.min(255, ch + 58)) : base;
+      const channels = tone.map((ch) => clamp(Math.round(ch * k + spec), 0, 255));
+      return `rgb(${channels[0]},${channels[1]},${channels[2]})`;
+    };
 
-    faces.forEach(({ f, lit, corners }) => {
-      const k = 0.6 + 0.55 * lit;
-      const shade = `rgb(${Math.min(255, Math.round(base[0] * k))},${Math.min(255, Math.round(base[1] * k))},${Math.min(255, Math.round(base[2] * k))})`;
-      ctx.beginPath();
-      corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      ctx.closePath();
-      ctx.fillStyle = shade;
-      ctx.fill();
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      /* superficie di appoggio del componente: accenno di griglia */
-      if (f.face === "front" || f.face === "back") {
-        ctx.save();
-        ctx.clip();
-        ctx.strokeStyle = "rgba(0,0,0,.06)";
-        ctx.lineWidth = 1;
-        for (let g = -1; g <= 1; g += 0.5) {
-          const a = project(pointOnFace(f, g * 0.7, -1, 0.6));
-          const b = project(pointOnFace(f, g * 0.7, 1, 0.6));
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
+    const quads = [];
+
+    scene.cells.forEach((cell) => {
+      const [a, b, c, d] = cell.p;
+      const normal = norm(cross(sub(b, a), sub(d, a)));
+      const center = mul(add(add(a, b), add(c, d)), 0.25);
+      const toCam = sub(cam.camPos, center);
+      const interior = dot(normal, toCam) < 0;
+      const ps = [a, b, c, d].map(project);
+      const depth = ps.reduce((s, p) => s + p.depth, 0) / 4;
+      if (depth < 1 || ps.some((p) => p.depth < 1)) return;
+      quads.push({
+        kind: "fabric",
+        points: ps,
+        depth,
+        /* i bordi dei pannelli fanno da cucitura: danno struttura al capo */
+        border:
+          cell.u <= 0.0001 ||
+          cell.u + cell.du >= 0.9999 ||
+          cell.v <= 0.0001 ||
+          cell.v + cell.dv >= 0.9999,
+        fill: shade(interior ? mul(normal, -1) : normal, fabric.color, fabric.sheen, interior)
+      });
     });
 
-    const visible = new Set(faces.map((x) => x.face));
+    const casePalette = [226, 228, 232];
+    const pushBox = (faces) => {
+      faces.forEach((face) => {
+        const normal = norm(face.normal);
+        const center = mul(face.p.reduce((s, p) => add(s, p), [0, 0, 0]), 0.25);
+        const toCam = sub(cam.camPos, center);
+        if (dot(normal, toCam) < 0) return;
+        const ps = face.p.map(project);
+        if (ps.some((p) => p.depth < 1)) return;
+        quads.push({
+          kind: "case",
+          points: ps,
+          depth: ps.reduce((s, p) => s + p.depth, 0) / 4,
+          fill: shade(normal, casePalette, 0.12, false)
+        });
+      });
+    };
+    pushBox(scene.computer.faces);
+    pushBox(scene.buckles.map((face) => ({ p: face.p, normal: face.normal })));
+
+    /* lo scomparto della batteria, disegnato sulla faccia esterna del guscio */
+    const battery = batteryById(state.model.battery);
+    const comp = state.model.computer;
+    const frame = scene.computer.frame;
+    const bayCenter = add(frame.base, mul(frame.normal, comp.d + 0.8));
+    const bayFacing = dot(frame.normal, sub(cam.camPos, bayCenter)) > 0;
+    const bayFits = batteryFits(state.model);
+    let bay = null;
+    if (bayFacing) {
+      const bw = Math.min(battery.w, comp.w - 6);
+      const bh = Math.min(battery.h, comp.h - 6);
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1]
+      ].map(([su, sv]) => add(add(bayCenter, mul(frame.side, (su * bw) / 2)), mul(frame.up, (sv * bh) / 2)));
+      const ps = corners.map(project);
+      if (!ps.some((p) => p.depth < 1)) bay = { points: ps, fits: bayFits };
+    }
+
+    quads.sort((q1, q2) => q2.depth - q1.depth);
+    quads.forEach((q) => {
+      ctx.beginPath();
+      q.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = q.fill;
+      ctx.fill();
+      if (q.kind === "case") {
+        ctx.strokeStyle = "rgba(0,0,0,.16)";
+        ctx.lineWidth = 1;
+      } else if (q.border) {
+        ctx.strokeStyle = "rgba(255,255,255,.22)";
+        ctx.lineWidth = 1.5;
+      } else {
+        ctx.strokeStyle = q.fill;
+        ctx.lineWidth = 1;
+      }
+      ctx.stroke();
+    });
+
+    if (bay) {
+      ctx.beginPath();
+      bay.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = bay.fits ? "rgba(0,0,0,.12)" : "rgba(215,0,21,.22)";
+      ctx.fill();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = bay.fits ? "rgba(0,0,0,.35)" : "rgba(215,0,21,.75)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    /* segnaposto dei componenti */
+    const camDirFromOrigin = cam.zAxis;
     markers = state.model.parts
       .map((part, index) => {
-        if (!visible.has(part.face)) return null;
-        const f = faceFrame(part.face, state.model);
-        const p = project(pointOnFace(f, part.u, part.v));
+        const panel = scene.byId.get(part.panel) || scene.byId.get("front");
+        const point = panelPoint(panel, part.u, part.v);
+        const normal = panelNormal(panel, part.u, part.v);
+        const facing = dot(normal, sub(cam.camPos, point)) > 0;
+        const p = project(add(point, mul(normal, 3)));
         if (p.depth < 2) return null;
         return {
           part,
@@ -478,11 +798,12 @@ export function createProto3D(canvas, options = {}) {
           x: p.x,
           y: p.y,
           depth: p.depth,
-          r: clamp((cam.focal * 3.3) / p.depth, 4.5, 13)
+          facing,
+          r: clamp((cam.focal * 7) / p.depth, 5, 12)
         };
       })
       .filter(Boolean)
-      .sort((a, b) => b.depth - a.depth);
+      .sort((a, b) => (a.facing === b.facing ? b.depth - a.depth : a.facing ? 1 : -1));
 
     markers.forEach((m) => {
       const info = partById(m.part.partId);
@@ -490,13 +811,14 @@ export function createProto3D(canvas, options = {}) {
       const isSel = state.selected === m.part.id;
       const isHover = hover === m.part.id;
 
-      if (isSel) {
+      if (!m.facing) ctx.globalAlpha = 0.3;
+      if (isSel && m.facing) {
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.r + 7, 0, Math.PI * 2);
         ctx.fillStyle = accent;
         ctx.globalAlpha = 0.18;
         ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = m.facing ? 1 : 0.3;
       }
 
       ctx.beginPath();
@@ -512,17 +834,51 @@ export function createProto3D(canvas, options = {}) {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(m.index + 1), m.x, m.y + 0.5);
+      ctx.globalAlpha = 1;
     });
 
-    const labelled = markers.find((m) => m.part.id === state.selected) || markers.find((m) => m.part.id === hover);
+    const labelled =
+      state.selected === "computer"
+        ? null
+        : markers.find((m) => m.part.id === state.selected) || markers.find((m) => m.part.id === hover);
     if (labelled) {
       const info = partById(labelled.part.partId);
-      const label = `${labelled.index + 1} · ${info.name}`;
+      drawLabel(`${labelled.index + 1} · ${info.name}`, labelled.x, labelled.y - labelled.r - 26);
+    }
+
+    if (state.selected === "computer") {
+      const center = mul(
+        scene.computer.faces[0].p.reduce((s, p) => add(s, p), [0, 0, 0]),
+        0.25
+      );
+      const p = project(center);
+      if (p.depth > 1) {
+        drawLabel(
+          `Guscio ${state.model.computer.w} × ${state.model.computer.h} × ${state.model.computer.d} mm · ${batteryById(state.model.battery).mAh} mAh`,
+          p.x,
+          p.y - 22
+        );
+      }
+    }
+
+    if (!state.model.parts.length) {
+      ctx.font = `500 13px ${font}`;
+      ctx.fillStyle = muted;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        state.armed ? "Tocca la pettorina per posizionare" : "Scegli un componente e tocca la pettorina",
+        size.w / 2,
+        size.h - 24
+      );
+    }
+
+    function drawLabel(label, x, y) {
       ctx.font = `600 12.5px ${font}`;
       const pad = 7;
       const tw = ctx.measureText(label).width;
-      const bx = clamp(labelled.x - tw / 2 - pad, 6, size.w - tw - pad * 2 - 6);
-      const by = labelled.y - labelled.r - 30;
+      const bx = clamp(x - tw / 2 - pad, 6, size.w - tw - pad * 2 - 6);
+      const by = clamp(y - 12, 6, size.h - 32);
       roundedRect(ctx, bx, by, tw + pad * 2, 24, 8);
       ctx.fillStyle = surface;
       ctx.globalAlpha = 0.96;
@@ -537,48 +893,37 @@ export function createProto3D(canvas, options = {}) {
       ctx.fillText(label, bx + pad, by + 12.5);
     }
 
-    if (!state.model.parts.length) {
-      ctx.font = `500 13px ${font}`;
-      ctx.fillStyle = muted;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(
-        state.armed ? "Tocca il guscio per posizionare" : "Scegli un componente e tocca il guscio",
-        size.w / 2,
-        size.h - 26
-      );
-    }
+    void camDirFromOrigin;
   }
 
   /* ---- azioni ---- */
-  function freeSpot(partId) {
+  function nextId() {
+    return `pc_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function freeSpot() {
     const candidates = [];
-    for (let u = -0.6; u <= 0.61; u += 0.3) {
-      for (let v = -0.6; v <= 0.61; v += 0.3) candidates.push([u, v]);
+    for (let u = 0.18; u <= 0.83; u += 0.16) {
+      for (let v = 0.2; v <= 0.81; v += 0.2) candidates.push([u, v]);
     }
-    const sameFace = state.model.parts.filter((p) => p.face === "front");
+    const onFront = state.model.parts.filter((p) => p.panel === "front");
     let best = candidates[0];
     let bestDist = -1;
     candidates.forEach(([u, v]) => {
-      const d = sameFace.length
-        ? Math.min(...sameFace.map((p) => Math.hypot(p.u - u, p.v - v)))
+      const d = onFront.length
+        ? Math.min(...onFront.map((p) => Math.hypot(p.u - u, p.v - v)))
         : 1;
       if (d > bestDist) {
         bestDist = d;
         best = [u, v];
       }
     });
-    return { face: "front", u: best[0], v: best[1] };
-  }
-
-  function nextId() {
-    return `pc_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    return { panel: "front", u: best[0], v: best[1] };
   }
 
   function addPart(partId) {
     if (!partById(partId)) return null;
-    const spot = freeSpot(partId);
-    const part = { id: nextId(), partId, ...spot };
+    const part = { id: nextId(), partId, ...freeSpot() };
     state.model.parts.push(part);
     state.selected = part.id;
     draw();
@@ -621,15 +966,12 @@ export function createProto3D(canvas, options = {}) {
 
   function setModel(next) {
     state.model = normalizeModel(next);
-    if (state.selected && !state.model.parts.some((p) => p.id === state.selected)) state.selected = "";
+    if (state.selected && state.selected !== "computer" && !state.model.parts.some((p) => p.id === state.selected)) {
+      state.selected = "";
+    }
+    rebuildScene();
     draw();
     notifySelect();
-  }
-
-  function setDimensions(patch) {
-    state.model = normalizeModel({ ...state.model, ...patch });
-    draw();
-    notify("dims");
   }
 
   /* ---- puntatore ---- */
@@ -642,7 +984,7 @@ export function createProto3D(canvas, options = {}) {
     let best = null;
     markers.forEach((m) => {
       const d = Math.hypot(m.x - pos.x, m.y - pos.y);
-      if (d <= m.r + 8 && (!best || m.depth < best.depth)) best = m;
+      if (d <= m.r + 8 && m.facing && (!best || m.depth < best.depth)) best = m;
     });
     return best;
   }
@@ -650,14 +992,12 @@ export function createProto3D(canvas, options = {}) {
   function onPointerDown(e) {
     if (e.button !== undefined && e.button !== 0) return;
     const pos = toLocal(e);
-    /* se un componente è scelto, il clic serve a posizionarlo: non intercetta
-       i segnaposto già presenti. */
-    const hit = state.armed ? null : hitMarker(pos);
+    const markerHit = state.armed ? null : hitMarker(pos);
 
     if (state.armed) {
-      const spot = pickFace(pos.x, pos.y);
-      if (spot) {
-        const part = { id: nextId(), partId: state.armed, face: spot.face, u: spot.u, v: spot.v };
+      const spot = pick(pos.x, pos.y);
+      if (spot && spot.kind === "panel") {
+        const part = { id: nextId(), partId: state.armed, panel: spot.panel, u: spot.u, v: spot.v };
         state.model.parts.push(part);
         state.selected = part.id;
         state.armed = "";
@@ -673,14 +1013,23 @@ export function createProto3D(canvas, options = {}) {
     try {
       canvas.setPointerCapture?.(e.pointerId);
     } catch {
-      /* puntatore già rilasciato o evento sintetico: si prosegue lo stesso */
+      /* evento sintetico o puntatore già rilasciato */
     }
-    if (hit) {
-      state.selected = hit.part.id;
-      drag = { kind: "marker", id: hit.part.id, moved: false };
+
+    if (markerHit) {
+      state.selected = markerHit.part.id;
+      drag = { kind: "marker", id: markerHit.part.id, moved: false };
       draw();
       notifySelect();
     } else {
+      /* toccare il guscio lo mette in evidenza, toccare il tessuto lo toglie */
+      const spot = pick(pos.x, pos.y);
+      const next = spot && spot.kind === "computer" ? "computer" : "";
+      if (state.selected !== next) {
+        state.selected = next;
+        draw();
+        notifySelect();
+      }
       drag = { kind: "orbit", x: pos.x, y: pos.y, moved: false };
     }
     setDragging(true);
@@ -700,10 +1049,10 @@ export function createProto3D(canvas, options = {}) {
     }
 
     if (drag.kind === "marker") {
-      const spot = pickFace(pos.x, pos.y);
+      const spot = pick(pos.x, pos.y);
       const part = state.model.parts.find((p) => p.id === drag.id);
-      if (spot && part) {
-        part.face = spot.face;
+      if (spot && spot.kind === "panel" && part) {
+        part.panel = spot.panel;
         part.u = spot.u;
         part.v = spot.v;
         drag.moved = true;
@@ -718,7 +1067,7 @@ export function createProto3D(canvas, options = {}) {
     drag.x = pos.x;
     drag.y = pos.y;
     state.view.yaw -= dx * 0.011;
-    state.view.pitch = clamp(state.view.pitch + dy * 0.011, -1.25, 1.25);
+    state.view.pitch = clamp(state.view.pitch + dy * 0.008, -1.1, 1.1);
     draw();
   }
 
@@ -748,23 +1097,28 @@ export function createProto3D(canvas, options = {}) {
     }
   }
 
-  /* da tastiera: Enter posiziona il componente scelto, le frecce ruotano */
   function onKeyDown(e) {
     if (e.key === "Enter" || e.key === " ") {
-      if (!state.armed) return;
-      e.preventDefault();
-      const partId = state.armed;
-      state.armed = "";
-      canvas.classList.remove("is-armed");
-      addPart(partId);
-      notifyArm();
+      if (state.armed) {
+        e.preventDefault();
+        const partId = state.armed;
+        state.armed = "";
+        canvas.classList.remove("is-armed");
+        addPart(partId);
+        notifyArm();
+        return;
+      }
+      if (state.selected) {
+        e.preventDefault();
+        remove(state.selected);
+      }
       return;
     }
     const step = 0.14;
     if (e.key === "ArrowLeft") state.view.yaw -= step;
     else if (e.key === "ArrowRight") state.view.yaw += step;
-    else if (e.key === "ArrowUp") state.view.pitch = clamp(state.view.pitch - step, -1.25, 1.25);
-    else if (e.key === "ArrowDown") state.view.pitch = clamp(state.view.pitch + step, -1.25, 1.25);
+    else if (e.key === "ArrowUp") state.view.pitch = clamp(state.view.pitch - step, -1.1, 1.1);
+    else if (e.key === "ArrowDown") state.view.pitch = clamp(state.view.pitch + step, -1.1, 1.1);
     else if (e.key === "+" || e.key === "=") state.view.zoom = clamp(state.view.zoom * 1.08, 0.55, 2.6);
     else if (e.key === "-") state.view.zoom = clamp(state.view.zoom * 0.92, 0.55, 2.6);
     else return;
@@ -798,14 +1152,12 @@ export function createProto3D(canvas, options = {}) {
     observer.observe(canvas);
   }
   window.addEventListener("resize", resize);
-  resize();
 
-  /* il tema può cambiare: ridisegna quando cambia la classe sul documento */
   const themeObserver = new MutationObserver(() => draw());
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class", "data-theme"]
-  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+
+  rebuildScene();
+  resize();
 
   return {
     getModel: () => normalizeModel(state.model),
@@ -813,15 +1165,24 @@ export function createProto3D(canvas, options = {}) {
     getView: () => ({ ...state.view }),
     isDragging: () => Boolean(drag),
     setModel,
-    setDimensions,
     add: addPart,
+    addAt(partId, panel, u, v) {
+      if (!partById(partId)) return null;
+      const part = { id: nextId(), partId, panel, u, v };
+      state.model.parts.push(part);
+      state.selected = part.id;
+      draw();
+      notifySelect();
+      notify("add");
+      return part;
+    },
     remove,
     clear,
     select,
     arm,
     getArmed: () => state.armed,
     resetView() {
-      state.view = { yaw: -0.62, pitch: 0.42, zoom: 1 };
+      state.view = { yaw: 0.42, pitch: 0.14, zoom: 1 };
       draw();
     },
     zoomBy(k) {

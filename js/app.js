@@ -4,8 +4,8 @@
 
 import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
-import { renderView, renderProtoSide, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
-import { createProto3D, FORMS, partById } from "./proto3d.js";
+import { renderView, renderProtoSide, renderBatteryNote, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
+import { createProto3D, CASE_SIZES, partById } from "./proto3d.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
@@ -913,7 +913,9 @@ function paintProtoPanels(model) {
   const count = $("#protoCountTag");
   if (count) count.textContent = `${model.parts.length} ${model.parts.length === 1 ? "componente" : "componenti"}`;
   const dims = $("#protoDimTag");
-  if (dims) dims.textContent = `${model.w} × ${model.h} × ${model.d} mm`;
+  if (dims) dims.textContent = `torace ${model.fit.chest} mm`;
+  const fit = $("#batteryFit");
+  if (fit) fit.innerHTML = renderBatteryNote(model);
 }
 
 function paintProtoArmed(armedId) {
@@ -1000,26 +1002,60 @@ function bindPrototipo() {
     });
   });
 
-  $("#protoForm")?.addEventListener("change", (e) => {
-    const preset = FORMS.find((f) => f.id === e.target.value);
-    if (!preset || !proto3d) return;
-    $("#protoW").value = preset.w;
-    $("#protoH").value = preset.h;
-    $("#protoD").value = preset.d;
-    proto3d.setModel({ ...proto3d.getModel(), form: preset.id, w: preset.w, h: preset.h, d: preset.d });
-  });
-
-  $("#protoShellForm")?.addEventListener("submit", (e) => {
+  $("#fitForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!proto3d) return;
     proto3d.setModel({
       ...proto3d.getModel(),
-      form: $("#protoForm")?.value,
-      w: Number($("#protoW")?.value),
-      h: Number($("#protoH")?.value),
-      d: Number($("#protoD")?.value)
+      fit: {
+        chest: Number($("#protoChest")?.value),
+        height: Number($("#protoHeight")?.value),
+        depth: Number($("#protoDepth")?.value)
+      }
     });
-    toast("Misure applicate", "ok");
+    toast("Misure della pettorina applicate", "ok");
+  });
+
+  viewRoot.querySelectorAll('input[name="fabric"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!proto3d || !radio.checked) return;
+      viewRoot.querySelectorAll("#protoFabrics .fabric").forEach((el) => {
+        const input = el.querySelector("input");
+        el.classList.toggle("is-active", Boolean(input && input.checked));
+      });
+      proto3d.setModel({ ...proto3d.getModel(), fabric: radio.value });
+    });
+  });
+
+  $("#computerForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!proto3d) return;
+    proto3d.setModel({
+      ...proto3d.getModel(),
+      computer: {
+        anchor: $("#protoAnchor")?.value,
+        w: Number($("#protoCaseW")?.value),
+        h: Number($("#protoCaseH")?.value),
+        d: Number($("#protoCaseD")?.value)
+      },
+      battery: $("#protoBattery")?.value
+    });
+    toast("Guscio e batteria applicati", "ok");
+  });
+
+  viewRoot.querySelectorAll("[data-proto-case]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = CASE_SIZES.find((c) => c.id === btn.dataset.protoCase);
+      if (!preset || !proto3d) return;
+      const model = proto3d.getModel();
+      if ($("#protoCaseW")) $("#protoCaseW").value = preset.w;
+      if ($("#protoCaseH")) $("#protoCaseH").value = preset.h;
+      if ($("#protoCaseD")) $("#protoCaseD").value = preset.d;
+      proto3d.setModel({
+        ...model,
+        computer: { ...model.computer, w: preset.w, h: preset.h, d: preset.d }
+      });
+    });
   });
 
   const side = $("#protoSide");
