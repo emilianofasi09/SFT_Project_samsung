@@ -1392,17 +1392,25 @@ export function renderPrototipo(state) {
     `<button class="btn btn--sm${i === 0 ? " is-active" : ""}" type="button" data-proto-cat="${esc(c.id)}">${esc(c.label)}</button>`
   ).join("");
 
-  const items = CATALOG.map((p) => `
-      <div class="proto-item" data-cat="${esc(p.cat)}">
+  const items = CATALOG.map((p) => {
+    const qty = model.bulk[p.id] || 0;
+    const control = p.bulk
+      ? `<label class="proto-qty"><span class="muted small">Q.tà</span>
+          <input class="input" type="number" min="0" max="99" step="1" value="${qty}" data-proto-bulk="${esc(p.id)}" aria-label="Quantità di ${esc(p.name)}">
+        </label>`
+      : `<button class="btn btn--sm" type="button" data-proto-add="${esc(p.id)}">Posiziona</button>`;
+    return `
+      <div class="proto-item${p.bulk ? " proto-item--bulk" : ""}" data-cat="${esc(p.cat)}">
         <div class="proto-item__body">
           <b>${esc(p.name)}</b>
           <span class="muted small">${esc(p.spec)}</span>
         </div>
         <div class="proto-item__side">
           <span class="proto-item__price">${money(p.price)}</span>
-          <button class="btn btn--sm" type="button" data-proto-add="${esc(p.id)}">Posiziona</button>
+          ${control}
         </div>
-      </div>`).join("");
+      </div>`;
+  }).join("");
 
   return `
   <div class="stack">
@@ -1421,8 +1429,8 @@ export function renderPrototipo(state) {
               <div class="proto-legend">
                 <span class="hl" style="--c:var(--accent)">Microcontrollore</span>
                 <span class="hl" style="--c:var(--s-rev)">Sensore</span>
-                <span class="hl" style="--c:var(--online)">Alimentazione</span>
-                <span class="hl" style="--c:var(--text-2)">Guscio</span>
+                <span class="hl" style="--c:var(--s-fatto)">Feedback</span>
+                <span class="hl" style="--c:var(--s-idee)">Alimentazione</span>
               </div>
               <p class="proto-hint">Trascina per ruotare · rotella per lo zoom · trascina un componente per spostarlo</p>
             </div>
@@ -1515,7 +1523,7 @@ export function renderPrototipo(state) {
             <span class="tag">solo moduli sfusi</span>
           </div>
           <div class="card__body">
-            <p class="field__hint">Scegli un componente, poi tocca la pettorina: resta dove lo metti e puoi trascinarlo in seguito su tutto il capo.</p>
+            <p class="field__hint">Scegli un componente, poi tocca la pettorina: resta dove lo metti e puoi trascinarlo su tutto il capo. Materiali e minuteria non si posizionano: indicane la quantità, entrano nella stima.</p>
             <div class="proto-cats">${catButtons}</div>
             <div class="proto-catalog" id="protoCatalog">${items}</div>
           </div>

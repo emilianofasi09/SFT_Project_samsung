@@ -11,9 +11,17 @@
 /* Solo componenti sfusi — microcontrollori, sensori, moduli — nessun
    prodotto finito. I prezzi sono stime di riferimento al dettaglio. */
 export const CATALOG = [
+  /* ---------------------------------------------------- microcontrollori */
   { id: "mcu-base", cat: "mcu", name: "Microcontrollore base", spec: "Wi-Fi e Bluetooth, 30 pin, 3,3 V", price: 8 },
   { id: "mcu-plus", cat: "mcu", name: "Microcontrollore avanzato", spec: "doppio core, audio I2S, 8 MB di memoria", price: 16.5 },
   { id: "mcu-tiny", cat: "mcu", name: "Microcontrollore minimale", spec: "8 bit, consumi bassissimi, per un solo sensore", price: 3.5 },
+  { id: "esp32cam", cat: "mcu", name: "ESP32-CAM", spec: "camera OV2640 2 MP, Wi-Fi e Bluetooth, 4 MB PSRAM", price: 9.9 },
+  { id: "esp32cam-mb", cat: "mcu", name: "Scheda ESP32-CAM-MB", spec: "programmatore micro-USB/USB-C per caricare il codice", price: 2.5 },
+  { id: "esp32s3", cat: "mcu", name: "ESP32-S3-WROOM CAM", spec: "scheda di sviluppo con più pin liberi, 8 MB PSRAM", price: 24.9 },
+  { id: "xiao-s3-sense", cat: "mcu", name: "Seeed XIAO ESP32S3 Sense", spec: "minuscola, camera e microfono integrati, da indossare", price: 18.5 },
+  { id: "lens-wide", cat: "mcu", name: "Obiettivo grandangolare OV2640", spec: "120° o 160°, sostituibile sulla ESP32-CAM", price: 4.5 },
+
+  /* ------------------------------------------------------------- sensori */
   { id: "sen-imu", cat: "sensor", name: "Accelerometro e giroscopio", spec: "movimento, orientamento, cadute", price: 4.5 },
   { id: "sen-gps", cat: "sensor", name: "Posizionamento GPS", spec: "posizione in mare aperto, punto di ritorno", price: 11.5 },
   { id: "sen-tof", cat: "sensor", name: "Distanza a tempo di volo", spec: "da 10 a 200 cm, ostacoli davanti", price: 9 },
@@ -23,13 +31,63 @@ export const CATALOG = [
   { id: "sen-light", cat: "sensor", name: "Luce e prossimità", spec: "luminosità e presenza vicina", price: 3.2 },
   { id: "sen-touch", cat: "sensor", name: "Tocco capacitivo", spec: "un tasto senza parti meccaniche", price: 2.8 },
   { id: "sen-vib", cat: "sensor", name: "Vibrazione", spec: "avviso silenzioso a contatto con il corpo", price: 5.5 },
-  { id: "pow-charger", cat: "power", name: "Modulo di ricarica", spec: "USB-C o contatti magnetici, protezione della batteria", price: 4.2 }
+  { id: "vl53l0x", cat: "sensor", name: "VL53L0X (laser ToF)", spec: "fino a 2 m, I2C, piccolo e preciso", price: 3.2 },
+  { id: "vl53l1x", cat: "sensor", name: "VL53L1X (laser ToF)", spec: "fino a 4 m, I2C", price: 6.9 },
+  { id: "tca9548a", cat: "sensor", name: "Multiplexer I2C TCA9548A", spec: "collega 3–4 VL53L0X con lo stesso indirizzo", price: 2.8 },
+  { id: "hcsr04", cat: "sensor", name: "HC-SR04 (ultrasuoni)", spec: "economico, per i test su banco", price: 1.4 },
+  { id: "jsnsr04t", cat: "sensor", name: "JSN-SR04T (ultrasuoni)", spec: "sonda impermeabile, versione acquatica", price: 7.9 },
+  { id: "bmp280", cat: "sensor", name: "BMP280 (pressione e quota)", spec: "altitudine relativa al metro", price: 2.1 },
+  { id: "bme280", cat: "sensor", name: "BME280 (pressione, temperatura, umidità)", spec: "quota e contesto ambientale", price: 3.5 },
+  { id: "neo6m", cat: "sensor", name: "GPS u-blox NEO-6M", spec: "antenna ceramica attiva, distanza dalla riva", price: 8.9 },
+  { id: "neo8m", cat: "sensor", name: "GPS u-blox NEO-8M", spec: "più preciso del NEO-6M, antenna ceramica", price: 14.9 },
+  { id: "mpu6050", cat: "sensor", name: "MPU6050 (IMU 6 assi)", spec: "rollio della testa e accelerazione", price: 2.2 },
+  { id: "bno055", cat: "sensor", name: "BNO055 (IMU 9 assi)", spec: "con bussola: in che direzione si nuota", price: 19.9 },
+
+  /* ------------------------------------------------------------ feedback */
+  { id: "bce1", cat: "feedback", name: "Trasduttore a conduzione ossea", spec: "tipo Dayton Audio BCE-1, 8 Ω / 1 W", price: 12.9 },
+  { id: "max98357a", cat: "feedback", name: "Amplificatore MAX98357A", spec: "digitale I2S, classe D", price: 3.9 },
+  { id: "pam8403", cat: "feedback", name: "Amplificatore PAM8403", spec: "analogico, 3 W, ultracompatto", price: 1.9 },
+  { id: "pam8302a", cat: "feedback", name: "Amplificatore PAM8302A", spec: "analogico, 2,5 W", price: 2.4 },
+  { id: "speaker-8", cat: "feedback", name: "Mini speaker 8 Ω 1 W", spec: "per il prototipo rapido", price: 1.5 },
+  { id: "buzzer", cat: "feedback", name: "Buzzer attivo", spec: "segnale acustico semplice", price: 0.8 },
+  { id: "ws2812b", cat: "feedback", name: "Striscia LED WS2812B (30 LED)", spec: "destra, sinistra e centro con colori diversi", price: 4.5 },
+  { id: "vibmotor", cat: "feedback", name: "Micro-motore a vibrazione a moneta", spec: "3–5 V, uno per lato", price: 1.2 },
+  { id: "drv2605l", cat: "feedback", name: "Driver aptico DRV2605L", spec: "pattern di vibrazione diversi", price: 5.9 },
+
+  /* --------------------------------------------------------- alimentazione */
+  { id: "pow-charger", cat: "power", name: "Modulo di ricarica", spec: "USB-C o contatti magnetici, protezione della batteria", price: 4.2 },
+  { id: "tp4056", cat: "power", name: "Modulo di carica TP4056", spec: "protezione da sovraccarico e cortocircuito", price: 1.2 },
+  { id: "mt3608", cat: "power", name: "Convertitore step-up MT3608", spec: "porta i 3,7 V della batteria a 5 V stabili", price: 0.9 },
+  { id: "slide-switch", cat: "power", name: "Interruttore a slitta miniaturizzato", spec: "accensione ON/OFF fisica", price: 0.4 },
+  { id: "qi-kit", cat: "power", name: "Kit ricarica wireless Qi 5 V 1 A", spec: "bobina trasmettitore e ricevitore", price: 6.5 },
+  { id: "pogo", cat: "power", name: "Connettore magnetico a pogo pin", spec: "2 o 4 pin, si aggancia da solo", price: 2.2 },
+
+  /* ------------------------------------------------- struttura e materiali */
+  { id: "petg", cat: "material", bulk: true, name: "Filamento PETG o ASA (1 kg)", spec: "scocca rigida: regge urti, sole e acqua", price: 22 },
+  { id: "tpu", cat: "material", bulk: true, name: "Filamento TPU (0,5 kg)", spec: "guarnizioni e supporti morbidi", price: 16 },
+  { id: "band-elastic", cat: "material", bulk: true, name: "Fascia elastica sportiva traspirante", spec: "supporto per l'uso outdoor", price: 6 },
+  { id: "band-silicone", cat: "material", bulk: true, name: "Fascia in silicone", spec: "supporto per il nuoto libero", price: 9 },
+  { id: "oring", cat: "material", bulk: true, name: "Guarnizione O-ring in silicone", spec: "sigilla la scocca", price: 3.5 },
+  { id: "silicone", cat: "material", bulk: true, name: "Mastice siliconico trasparente", spec: "chiusura stagna della scocca", price: 5 },
+  { id: "coating", cat: "material", bulk: true, name: "Vernice isolante per PCB", spec: "conformal coating contro gli schizzi", price: 12 },
+  { id: "epoxy", cat: "material", bulk: true, name: "Resina epossidica trasparente", spec: "protegge camera e circuiti", price: 9 },
+
+  /* --------------------------------------------------- minuteria e cablaggio */
+  { id: "magnets", cat: "wiring", bulk: true, name: "Magneti in neodimio N52 (10 pezzi)", spec: "10 × 1 mm, auto-allineamento tipo MagSafe", price: 4 },
+  { id: "wires", cat: "wiring", bulk: true, name: "Cavi al silicone 26/28 AWG (kit)", spec: "flessibili, non si spezzano con il movimento", price: 7 },
+  { id: "jst", cat: "wiring", bulk: true, name: "Connettori JST (kit)", spec: "batteria e moduli staccabili", price: 5 },
+  { id: "screws", cat: "wiring", bulk: true, name: "Viti M2 e inserti filettati in ottone (kit)", spec: "chiusura della scocca", price: 8 },
+  { id: "heatshrink", cat: "wiring", bulk: true, name: "Guaina termorestringente (kit)", spec: "isola le saldature", price: 4 },
+  { id: "breadboard", cat: "wiring", bulk: true, name: "Breadboard e cavi Dupont (kit)", spec: "primi test su banco", price: 6 }
 ];
 
 export const CATEGORIES = [
   { id: "mcu", label: "Microcontrollori" },
   { id: "sensor", label: "Sensori" },
-  { id: "power", label: "Alimentazione" }
+  { id: "feedback", label: "Feedback" },
+  { id: "power", label: "Alimentazione" },
+  { id: "material", label: "Materiali" },
+  { id: "wiring", label: "Minuteria" }
 ];
 
 /* --------------------------------------------------------------- tessuti */
@@ -101,8 +159,8 @@ export const PANEL_LABELS = {
   pocket: "tasca petto"
 };
 
-const CAT_COLORS = { mcu: "--accent", sensor: "--s-rev", power: "--online" };
-const CAT_FALLBACK = { mcu: "#2a3cff", sensor: "#ff9f0a", power: "#34c759" };
+const CAT_COLORS = { mcu: "--accent", sensor: "--s-rev", feedback: "--s-fatto", power: "--s-idee" };
+const CAT_FALLBACK = { mcu: "#2a3cff", sensor: "#ff9f0a", feedback: "#34c759", power: "#8e8e93" };
 
 /* --------------------------------------------------------------- vettori */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -158,7 +216,16 @@ export function normalizeModel(input) {
   };
   const fitRaw = raw.fit && typeof raw.fit === "object" ? raw.fit : {};
   const computerRaw = raw.computer && typeof raw.computer === "object" ? raw.computer : {};
+  const bulkRaw = raw.bulk && typeof raw.bulk === "object" ? raw.bulk : {};
   const seen = new Set();
+
+  /* materiali e minuteria: non si posizionano, hanno solo una quantità */
+  const bulk = {};
+  CATALOG.forEach((p) => {
+    if (!p.bulk) return;
+    const qty = Math.round(Number(bulkRaw[p.id]) || 0);
+    if (qty > 0) bulk[p.id] = Math.min(99, qty);
+  });
 
   const parts = (Array.isArray(raw.parts) ? raw.parts : [])
     .filter((p) => p && partById(p.partId))
@@ -190,6 +257,7 @@ export function normalizeModel(input) {
     },
     battery: BATTERIES.some((b) => b.id === raw.battery) ? raw.battery : "mid",
     units: Math.max(1, Math.min(500, Math.round(Number(raw.units) || 1))),
+    bulk,
     parts
   };
 }
@@ -238,10 +306,23 @@ export function costOf(input) {
     note: `${battery.mAh} mAh`
   };
 
-  const all = [...lines, batteryLine, computer, fabricLine];
+  const bulkLines = Object.entries(model.bulk).map(([id, qty]) => {
+    const part = partById(id);
+    return {
+      kind: "bulk",
+      id,
+      name: part.name,
+      qty,
+      price: part.price,
+      subtotal: round2(qty * part.price)
+    };
+  });
+
+  const all = [...lines, ...bulkLines, batteryLine, computer, fabricLine];
   const unit = round2(all.reduce((sum, l) => sum + l.subtotal, 0));
   return {
     lines,
+    bulkLines,
     extras: [batteryLine, computer, fabricLine],
     all,
     count: model.parts.length,

@@ -1068,6 +1068,16 @@ function bindPrototipo() {
     const units = Math.max(1, Math.min(500, Math.round(Number(e.target.value) || 1)));
     if (proto3d) proto3d.setModel({ ...proto3d.getModel(), units });
   });
+
+  /* materiali e minuteria: solo quantità, vanno nella distinta base */
+  $("#protoCatalog")?.addEventListener("change", (e) => {
+    const id = e.target.dataset.protoBulk;
+    if (!id || !proto3d) return;
+    const qty = Math.max(0, Math.min(99, Math.round(Number(e.target.value) || 0)));
+    e.target.value = qty;
+    const model = proto3d.getModel();
+    proto3d.setModel({ ...model, bulk: { ...model.bulk, [id]: qty } });
+  });
 }
 
 function bindSetup() {
