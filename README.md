@@ -192,6 +192,7 @@ js/firebase-config.js    configurazione Firebase / Cloudflare / scadenze globali
 js/store.js              livello dati: stessa API per modalità locale e Firebase
 js/views.js              rendering delle sezioni (funzioni pure → HTML)
 js/proto3d.js            motore 3D della pettorina su canvas: pannelli del capo, guscio e batteria, catalogo componenti, costi
+js/export.js             scheda del prototipo scaricabile in PNG e PDF (distinta base e costi), senza librerie esterne
 js/app.js                bootstrap, routing, modali, upload, drag & drop
 js/ui.js                 helper: escape, date, avatar, toast, modali
 js/idb.js                IndexedDB per i file in modalità locale

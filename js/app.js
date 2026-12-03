@@ -6,6 +6,7 @@ import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
 import { renderView, renderProtoSide, renderBatteryNote, catalogKey, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
 import { createProto3D, CASE_SIZES, partById } from "./proto3d.js";
+import { buildPrototypeExport, downloadBlob } from "./export.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
@@ -1002,6 +1003,20 @@ async function saveProtoNow(model, { announce = false } = {}) {
   }
 }
 
+/* Scarica la scheda del prototipo: modello 3D, distinta base e costi. */
+function exportPrototype(kind) {
+  const canvas = $("#protoCanvas");
+  const model = proto3d ? proto3d.getModel() : protoModelCache;
+  if (!canvas || !model) return toast("Prima apri il prototipo.", "warn");
+  try {
+    const { blob, filename } = buildPrototypeExport(canvas, model, kind);
+    downloadBlob(blob, filename);
+    toast(kind === "pdf" ? "PDF scaricato" : "PNG scaricato", "ok");
+  } catch (err) {
+    toast(`Esportazione non riuscita: ${esc(err.message)}`, "err");
+  }
+}
+
 /* Il prototipo cambia pezzo per pezzo: copia locale subito, scrittura poco
    dopo, senza sporcare il registro a ogni trascinamento. */
 function scheduleProtoSave(model) {
@@ -1080,6 +1095,8 @@ function bindPrototipo() {
     btn.addEventListener("click", async () => {
       const action = btn.dataset.protoAction;
       if (action === "save") saveProtoNow(proto3d ? proto3d.getModel() : protoModelCache, { announce: true });
+      else if (action === "png") exportPrototype("png");
+      else if (action === "pdf") exportPrototype("pdf");
       else if (action === "reset") proto3d?.resetView();
       else if (action === "zoom-in") proto3d?.zoomBy(1.15);
       else if (action === "zoom-out") proto3d?.zoomBy(0.87);
