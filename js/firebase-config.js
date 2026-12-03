@@ -50,6 +50,6 @@ export const DEFAULTS = {
 export const GITHUB_URL = "https://github.com/emilianofasiello-max/SFT_Project_samsung";
 
 /* Sito che presenta il prototipo (la fascia smart), mostrato nella sezione Prototipo.
-   FASCIA_SITE_URL resta vuoto finché il sito non è pubblicato: scrivi qui il suo indirizzo. */
-export const FASCIA_SITE_URL = "";
+   Se FASCIA_SITE_URL è vuoto la sezione mostra solo il collegamento al codice. */
+export const FASCIA_SITE_URL = "https://progetto-samsung.samu009009.workers.dev/";
 export const FASCIA_REPO_URL = "https://github.com/sam09-d/progetto-samsung";
