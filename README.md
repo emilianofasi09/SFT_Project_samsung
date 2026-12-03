@@ -49,6 +49,7 @@ Alla prima apertura la piattaforma funziona in **modalità locale**: i dati rest
 | **Team** | Inviti via email con ruolo già assegnato, presenza in tempo reale (chi è online e in quale sezione), contributi di ciascuno (attività, file, azioni) |
 | **Registro** | Log automatico di ogni modifica: chi, cosa, quando. Filtrabile per utente e per tipo di azione |
 | **Progetto** | Scheda del contest: problema, target, soluzione, tecnologia, impatto, risorse, data di consegna e checklist dei materiali richiesti |
+| **Prototipo** | Collegamento al sito che presenta la fascia smart e al suo codice. L'indirizzo si imposta in `FASCIA_SITE_URL` dentro `js/firebase-config.js` |
 | **Setup** | Stato della piattaforma, collegamento Firebase in 6 passi, regole di sicurezza pronte da incollare, endpoint Cloudflare, azzeramento dati |
 
 Ogni azione importante (creare/modificare/spostare un'attività, caricare o eliminare un file, aggiungere una scadenza, aggiornare la scheda progetto) produce una voce nel **Registro** con nome e orario.

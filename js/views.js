@@ -7,7 +7,7 @@ import {
   daysUntil, fmtSize, ICONS, toISO, hueOf
 } from "./ui.js";
 import { STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel, DEFAULTS } from "./store.js";
-import { GITHUB_URL, googleDrive as DRIVE_CONFIG } from "./firebase-config.js";
+import { GITHUB_URL, FASCIA_SITE_URL, FASCIA_REPO_URL, googleDrive as DRIVE_CONFIG } from "./firebase-config.js";
 import { folderIdFromUrl } from "./drive.js";
 
 /* ------------------------------------------------------------------ helpers */
@@ -56,6 +56,7 @@ const VIEW_LABELS = {
   attivita: "Registro",
   progetto: "Progetto",
   target: "Target",
+  prototipo: "Prototipo",
   setup: "Setup"
 };
 
@@ -1249,6 +1250,48 @@ export function renderTarget(state) {
   </div>`;
 }
 
+/* ------------------------------------------------------------------ prototipo */
+export function renderPrototipo() {
+  const live = Boolean(FASCIA_SITE_URL);
+  return `
+  <div class="grid-2">
+    <section class="card">
+      <div class="card__head">
+        <h3>Sito della fascia smart</h3>
+        <span class="tag${live ? " tag--green" : ""}">${live ? "Online" : "Non ancora online"}</span>
+      </div>
+      <div class="card__body rows">
+        <p>Il sito che presenta il prototipo alla giuria: una fascia da indossare sul petto, sotto la maglia termica, per nuotare in mare da soli anche senza vedere la riva.</p>
+        <div class="row">
+          ${live ? `<a class="btn btn--primary" href="${esc(FASCIA_SITE_URL)}" target="_blank" rel="noopener">Apri il sito della fascia</a>` : ""}
+          <a class="btn${live ? "" : " btn--primary"}" href="${esc(FASCIA_REPO_URL)}" target="_blank" rel="noopener">Apri il codice su GitHub</a>
+        </div>
+        <p class="muted small">${live
+          ? "Si apre in una nuova scheda."
+          : "Il sito non ha ancora un indirizzo pubblico. Quando sarà pubblicato, scrivi l'indirizzo in FASCIA_SITE_URL dentro js/firebase-config.js e qui comparirà il pulsante per aprirlo."}</p>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card__head"><h3>Cosa c'è dentro</h3></div>
+        <div class="card__body rows">
+          <div class="side-note">
+            <h4>Le sezioni del sito</h4>
+            <ul>
+              <li><b>Modello 3D</b>: la fascia si smonta in nove componenti mentre scorri.</li>
+              <li><b>Come funziona</b>: la zona di balneazione su una carta nautica, in quattro passi.</li>
+              <li><b>Ricarica</b>: senza contatti, con un caricatore magnetico.</li>
+              <li><b>Prezzi</b>: ogni componente con il link al negozio.</li>
+              <li><b>Limiti e fonti</b>: cosa non fa e da dove vengono i dati.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ router */
 export const VIEWS = {
   dashboard: { title: "Dashboard", sub: "Panoramica del progetto", render: renderDashboard },
@@ -1259,6 +1302,7 @@ export const VIEWS = {
   attivita: { title: "Registro", sub: "Chi ha fatto cosa e quando", render: renderAttivita },
   progetto: { title: "Progetto", sub: "Scheda per il contest", render: renderProgetto },
   target: { title: "Target", sub: "A chi è rivolto e che caratteristiche ha", render: renderTarget },
+  prototipo: { title: "Prototipo", sub: "Il sito che presenta la fascia smart", render: renderPrototipo },
   setup: { title: "Setup", sub: "Firebase, Cloudflare e dati", render: renderSetup }
 };
 
