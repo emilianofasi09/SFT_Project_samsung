@@ -4,7 +4,7 @@
 
 import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
-import { renderView, renderProtoSide, renderBatteryNote, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
+import { renderView, renderProtoSide, renderBatteryNote, catalogKey, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
 import { createProto3D, CASE_SIZES, partById } from "./proto3d.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
@@ -32,7 +32,9 @@ const filters = {
   docCategory: "",
   remFilter: "aperte",
   feedUser: "",
-  feedKind: ""
+  feedKind: "",
+  protoSearch: "",
+  protoCat: "all"
 };
 
 const ROLES = [
@@ -996,15 +998,40 @@ function bindPrototipo() {
     btn.addEventListener("click", () => proto3d?.arm(btn.dataset.protoAdd));
   });
 
+  /* ricerca e categoria lavorano insieme, senza ridisegnare la vista
+     (così il campo di ricerca non perde il fuoco a ogni lettera) */
+  const searchField = $("#protoSearch");
+  const catalogItems = Array.from(viewRoot.querySelectorAll(".proto-item"));
+  const applyCatalogFilters = () => {
+    const cat = filters.protoCat || "all";
+    const query = catalogKey(searchField ? searchField.value.trim() : "");
+    let shown = 0;
+    catalogItems.forEach((item) => {
+      const okCat = cat === "all" || item.dataset.cat === cat;
+      const okText = !query || (item.dataset.search || "").includes(query);
+      item.hidden = !(okCat && okText);
+      if (!item.hidden) shown++;
+    });
+    viewRoot.querySelectorAll("[data-proto-cat]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.protoCat === cat);
+    });
+    const empty = $("#protoSearchEmpty");
+    if (empty) empty.hidden = shown > 0 || (cat === "all" && !query);
+  };
+
+  searchField?.addEventListener("input", () => {
+    filters.protoSearch = searchField.value;
+    applyCatalogFilters();
+  });
+
   viewRoot.querySelectorAll("[data-proto-cat]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const cat = btn.dataset.protoCat;
-      viewRoot.querySelectorAll("[data-proto-cat]").forEach((b) => b.classList.toggle("is-active", b === btn));
-      viewRoot.querySelectorAll(".proto-item").forEach((item) => {
-        item.hidden = cat !== "all" && item.dataset.cat !== cat;
-      });
+      filters.protoCat = btn.dataset.protoCat || "all";
+      applyCatalogFilters();
     });
   });
+
+  applyCatalogFilters();
 
   $("#fitForm")?.addEventListener("submit", (e) => {
     e.preventDefault();

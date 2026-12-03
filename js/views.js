@@ -1256,6 +1256,14 @@ export function renderTarget(state) {
 }
 
 /* ------------------------------------------------------------------ prototipo */
+/* chiave di ricerca: minuscole e senza accenti, così "quantita" trova "quantità" */
+export function catalogKey(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 /* Distinta base e stima costi: viene ridisegnata da js/app.js ogni volta che
    si sposta un componente, si cambia tessuto, guscio o batteria. */
 export function renderProtoSide(input) {
@@ -1360,10 +1368,12 @@ export function renderFasciaSito() {
 
 /* Configuratore: pettorina parametrica in 3D, guscio computerizzato con
    batteria, componenti da posizionare a mano, tessuto e stima costi. */
-export function renderPrototipo(state) {
+export function renderPrototipo(state, filters = {}) {
   const model = normalizeModel((state.project || {}).prototype);
   const cost = costOf(model);
   const fabric = fabricById(model.fabric);
+  const searchText = String((filters && filters.protoSearch) || "");
+  const activeCat = String((filters && filters.protoCat) || "all");
 
   const fabricChoices = FABRICS.map((f) => `
       <label class="fabric${f.id === model.fabric ? " is-active" : ""}">
@@ -1388,8 +1398,8 @@ export function renderPrototipo(state) {
     `<button class="btn btn--sm" type="button" data-proto-case="${esc(c.id)}">${esc(c.label)}</button>`
   ).join("");
 
-  const catButtons = [{ id: "all", label: "Tutti" }, ...CATEGORIES].map((c, i) =>
-    `<button class="btn btn--sm${i === 0 ? " is-active" : ""}" type="button" data-proto-cat="${esc(c.id)}">${esc(c.label)}</button>`
+  const catButtons = [{ id: "all", label: "Tutti" }, ...CATEGORIES].map((c) =>
+    `<button class="btn btn--sm${c.id === activeCat ? " is-active" : ""}" type="button" data-proto-cat="${esc(c.id)}">${esc(c.label)}</button>`
   ).join("");
 
   const items = CATALOG.map((p) => {
@@ -1400,7 +1410,7 @@ export function renderPrototipo(state) {
         </label>`
       : `<button class="btn btn--sm" type="button" data-proto-add="${esc(p.id)}">Posiziona</button>`;
     return `
-      <div class="proto-item${p.bulk ? " proto-item--bulk" : ""}" data-cat="${esc(p.cat)}">
+      <div class="proto-item${p.bulk ? " proto-item--bulk" : ""}" data-cat="${esc(p.cat)}" data-search="${esc(catalogKey(`${p.name} ${p.spec} ${categoryLabel(p.cat)}`))}">
         <div class="proto-item__body">
           <b>${esc(p.name)}</b>
           <span class="muted small">${esc(p.spec)}</span>
@@ -1524,8 +1534,13 @@ export function renderPrototipo(state) {
           </div>
           <div class="card__body">
             <p class="field__hint">Scegli un componente, poi tocca la pettorina: resta dove lo metti e puoi trascinarlo su tutto il capo. Materiali e minuteria non si posizionano: indicane la quantità, entrano nella stima.</p>
+            <div class="proto-search">
+              <label class="field__label" for="protoSearch">Cerca nel catalogo</label>
+              <input class="input" id="protoSearch" type="search" value="${esc(searchText)}" autocomplete="off" placeholder="Nome o descrizione: ESP32, laser, GPS, batteria…">
+            </div>
             <div class="proto-cats">${catButtons}</div>
             <div class="proto-catalog" id="protoCatalog">${items}</div>
+            <p class="proto-search-empty" id="protoSearchEmpty" hidden>Nessun componente con questo nome: prova con un altro termine o cambia categoria.</p>
           </div>
         </section>
 

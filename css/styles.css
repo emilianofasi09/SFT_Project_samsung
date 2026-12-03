@@ -530,6 +530,9 @@ svg{display:block}
   background:var(--accent-soft);border-radius:999px;padding:5px 12px}
 .btn.is-armed{background:var(--accent);color:#fff}
 .btn.is-armed:hover{background:var(--accent-ink)}
+.proto-search{display:grid;gap:6px;margin:16px 0 0}
+.proto-search .input{width:100%}
+.proto-search-empty{padding:18px 0 4px;color:var(--text-2);font-size:14px}
 .proto-cats{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 6px}
 .proto-catalog{display:grid;max-height:560px;overflow:auto;padding-right:6px;
   scrollbar-width:thin}
