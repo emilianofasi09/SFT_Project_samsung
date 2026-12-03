@@ -9,6 +9,10 @@ import {
 import { STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel, DEFAULTS } from "./store.js";
 import { GITHUB_URL, FASCIA_SITE_URL, FASCIA_REPO_URL, googleDrive as DRIVE_CONFIG } from "./firebase-config.js";
 import { folderIdFromUrl } from "./drive.js";
+import {
+  CATALOG, CATEGORIES, FORMS, FACE_LABELS,
+  normalizeModel, costOf, money, partById, categoryLabel
+} from "./proto3d.js";
 
 /* ------------------------------------------------------------------ helpers */
 export function isOnline(p) {
@@ -1251,7 +1255,60 @@ export function renderTarget(state) {
 }
 
 /* ------------------------------------------------------------------ prototipo */
-export function renderPrototipo() {
+/* Contenuto della distinta base e della stima costi: viene ridisegnato da
+   js/app.js ogni volta che si sposta o si toglie un componente. */
+export function renderProtoSide(input) {
+  const model = normalizeModel(input);
+  const cost = costOf(model);
+
+  if (!model.parts.length) {
+    return `
+      <div class="empty">
+        <span class="empty__title">Nessun componente sul guscio</span>
+        <p>Scegli un componente dal catalogo e tocca il punto del guscio dove va montato. La distinta base e la stima dei costi si aggiornano da sole.</p>
+      </div>`;
+  }
+
+  const parts = model.parts.map((p, i) => {
+    const info = partById(p.partId);
+    return `
+      <div class="proto-part">
+        <span class="proto-part__n">${i + 1}</span>
+        <div class="proto-part__body">
+          <b>${esc(info.name)}</b>
+          <span class="muted small">${esc(categoryLabel(info.cat))} · ${esc(FACE_LABELS[p.face])}</span>
+        </div>
+        <button class="btn btn--sm btn--ghost" type="button" data-proto-remove="${esc(p.id)}" aria-label="Rimuovi ${esc(info.name)} dal prototipo">Rimuovi</button>
+      </div>`;
+  }).join("");
+
+  const lines = cost.lines.map((l) => `
+      <div class="proto-cost__row">
+        <span>${esc(l.name)}</span>
+        <span>${l.qty}</span>
+        <span>${money(l.price)}</span>
+        <span>${money(l.subtotal)}</span>
+      </div>`).join("");
+
+  return `
+    <div class="proto-parts">${parts}</div>
+    <div class="proto-cost">
+      <div class="proto-cost__row proto-cost__row--head"><span>Componente</span><span>Qtà</span><span>Prezzo</span><span>Totale</span></div>
+      ${lines}
+      <div class="proto-cost__row proto-cost__row--sum"><span>Costo per un prototipo</span><span></span><span></span><span>${money(cost.unit)}</span></div>
+    </div>
+    <div class="proto-units">
+      <label class="field__label" for="protoUnits">Quanti prototipi realizzate</label>
+      <div class="row">
+        <input class="input proto-units__input" id="protoUnits" type="number" min="1" max="500" step="1" value="${cost.units}">
+        <span class="proto-units__total">Totale <b>${money(cost.total)}</b></span>
+      </div>
+    </div>
+    <p class="muted small">Stima indicativa: prezzi di riferimento dei componenti sfusi, senza stampa del guscio, spedizioni e IVA. Non è un preventivo.</p>`;
+}
+
+/* Il sito che presenta la fascia alla giuria, in cima alla sezione. */
+export function renderFasciaSito() {
   const live = Boolean(FASCIA_SITE_URL);
   return `
   <div class="grid-2">
@@ -1292,6 +1349,112 @@ export function renderPrototipo() {
   </div>`;
 }
 
+/* Configuratore: guscio in millimetri, componenti da posizionare, costi. */
+export function renderPrototipo(state) {
+  const model = normalizeModel((state.project || {}).prototype);
+  const cost = costOf(model);
+
+  const formOptions = FORMS.map((f) =>
+    `<option value="${esc(f.id)}"${f.id === model.form ? " selected" : ""}>${esc(f.label)}</option>`
+  ).join("");
+
+  const catButtons = [{ id: "all", label: "Tutti" }, ...CATEGORIES].map((c, i) =>
+    `<button class="btn btn--sm${i === 0 ? " is-active" : ""}" type="button" data-proto-cat="${esc(c.id)}">${esc(c.label)}</button>`
+  ).join("");
+
+  const items = CATALOG.map((p) => `
+      <div class="proto-item" data-cat="${esc(p.cat)}">
+        <div class="proto-item__body">
+          <b>${esc(p.name)}</b>
+          <span class="muted small">${esc(p.spec)}</span>
+        </div>
+        <div class="proto-item__side">
+          <span class="proto-item__price">${money(p.price)}</span>
+          <button class="btn btn--sm" type="button" data-proto-add="${esc(p.id)}">Posiziona</button>
+        </div>
+      </div>`).join("");
+
+  return `
+  <div class="stack">
+    ${renderFasciaSito()}
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card__head">
+          <h3>Guscio del prototipo</h3>
+          <span class="tag" id="protoDimTag">${model.w} × ${model.h} × ${model.d} mm</span>
+        </div>
+        <div class="card__body">
+          <div class="proto-stage">
+            <canvas id="protoCanvas" class="proto-canvas" tabindex="0" aria-label="Guscio del prototipo in 3D. Trascina per ruotare, usa la rotella per lo zoom, tocca il guscio per posizionare il componente scelto."></canvas>
+            <div class="proto-legend">
+              <span class="hl" style="--c:var(--accent)">Microcontrollore</span>
+              <span class="hl" style="--c:var(--s-rev)">Sensore</span>
+              <span class="hl" style="--c:var(--online)">Alimentazione</span>
+            </div>
+            <p class="proto-hint">Trascina per ruotare · rotella per lo zoom · trascina un componente per spostarlo</p>
+          </div>
+
+          <div class="proto-toolbar">
+            <button class="btn btn--sm" type="button" data-proto-action="reset">Vista iniziale</button>
+            <button class="btn btn--sm" type="button" data-proto-action="zoom-out" aria-label="Riduci il modello">−</button>
+            <button class="btn btn--sm" type="button" data-proto-action="zoom-in" aria-label="Ingrandisci il modello">+</button>
+            <button class="btn btn--sm btn--ghost" type="button" data-proto-action="clear">Svuota</button>
+            <span class="proto-armed" id="protoArmed" hidden></span>
+          </div>
+
+          <form id="protoShellForm" class="form-grid" style="margin-top:20px">
+            <div class="field span-2">
+              <label class="field__label" for="protoForm">Forma del guscio</label>
+              <select class="input" id="protoForm" name="form">${formOptions}</select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="protoW">Larghezza (mm)</label>
+              <input class="input" id="protoW" name="w" type="number" min="20" max="300" step="1" value="${model.w}">
+            </div>
+            <div class="field">
+              <label class="field__label" for="protoH">Altezza (mm)</label>
+              <input class="input" id="protoH" name="h" type="number" min="20" max="300" step="1" value="${model.h}">
+            </div>
+            <div class="field">
+              <label class="field__label" for="protoD">Spessore (mm)</label>
+              <input class="input" id="protoD" name="d" type="number" min="6" max="120" step="1" value="${model.d}">
+            </div>
+            <div class="field span-2">
+              <span class="field__hint">Misure esterne del guscio da disegnare e stampare in 3D. Scegliendo una forma i campi si riempiono con misure tipiche, poi puoi cambiarle.</span>
+              <div class="row row--right" style="margin-top:12px">
+                <button class="btn btn--primary" type="submit">Applica misure</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card__head">
+            <h3>Componenti</h3>
+            <span class="tag">solo moduli sfusi</span>
+          </div>
+          <div class="card__body">
+            <p class="field__hint">Scegli un componente, poi tocca il guscio: il componente resta dove lo metti e puoi trascinarlo in seguito.</p>
+            <div class="proto-cats">${catButtons}</div>
+            <div class="proto-catalog" id="protoCatalog">${items}</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h3>Distinta base e costi</h3>
+            <span class="tag" id="protoCountTag">${cost.count} componenti</span>
+          </div>
+          <div class="card__body" id="protoSide">${renderProtoSide(model)}</div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ router */
 export const VIEWS = {
   dashboard: { title: "Dashboard", sub: "Panoramica del progetto", render: renderDashboard },
@@ -1302,7 +1465,7 @@ export const VIEWS = {
   attivita: { title: "Registro", sub: "Chi ha fatto cosa e quando", render: renderAttivita },
   progetto: { title: "Progetto", sub: "Scheda per il contest", render: renderProgetto },
   target: { title: "Target", sub: "A chi è rivolto e che caratteristiche ha", render: renderTarget },
-  prototipo: { title: "Prototipo", sub: "Il sito che presenta la fascia smart", render: renderPrototipo },
+  prototipo: { title: "Prototipo", sub: "La fascia smart: sito, guscio 3D e componenti", render: renderPrototipo },
   setup: { title: "Setup", sub: "Firebase, Cloudflare e dati", render: renderSetup }
 };
 

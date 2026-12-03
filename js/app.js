@@ -4,7 +4,8 @@
 
 import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
-import { renderView, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
+import { renderView, renderProtoSide, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
+import { createProto3D, FORMS, partById } from "./proto3d.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
 } from "./ui.js";
@@ -47,6 +48,15 @@ const ROLES = [
 let currentView = "dashboard";
 let suppressRender = false;
 let pendingRender = false;
+
+/* Vista Prototipo: il motore 3D vive fuori dal render, perché il suo canvas
+   non deve essere ricreato a ogni aggiornamento dei dati. */
+let proto3d = null;
+let protoDragging = false;
+let protoModelCache = null;
+let protoViewCache = null;
+let protoSelectedCache = "";
+let protoSaveTimer = 0;
 /* Testo scritto nei campi e non ancora salvato: serve a non perderlo quando la
    vista viene ridisegnata da un aggiornamento in tempo reale. */
 const draftFields = new Map();
@@ -99,7 +109,9 @@ function render({ force = false, refocus = "" } = {}) {
   bootEl.hidden = true;
   appEl.hidden = false;
 
-  if (!force && isTyping()) {
+  /* durante un trascinamento sul modello 3D non si ridisegna la vista:
+     si perderebbe il trascinamento a metà. */
+  if (!force && (isTyping() || protoDragging)) {
     pendingRender = true;
     return;
   }
@@ -109,6 +121,7 @@ function render({ force = false, refocus = "" } = {}) {
   const activeId = activeEl && viewRoot.contains(activeEl) ? activeEl.id : "";
 
   const view = VIEWS[currentView] ? currentView : "dashboard";
+  if (view !== "prototipo") protoModelCache = null;
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
 
@@ -122,6 +135,7 @@ function render({ force = false, refocus = "" } = {}) {
   renderSidebar();
   viewRoot.classList.toggle("is-entering", view !== shownView);
   shownView = view;
+  destroyPrototipo();
   viewRoot.innerHTML = renderView(view, state, filters);
   bindView(view);
   restoreDraft(activeId);
@@ -558,6 +572,7 @@ function bindView(view) {
   if (view === "archivio") bindArchivio();
   if (view === "progetto") bindProgetto();
   if (view === "target") bindTarget();
+  if (view === "prototipo") bindPrototipo();
   if (view === "setup") bindSetup();
 }
 
@@ -880,6 +895,142 @@ function bindTarget() {
     const checked = Array.from(traitsForm.querySelectorAll('input[name="traits"]:checked')).map((i) => i.value);
     const current = state.project?.targetProfile || {};
     await save({ ...current, traits: checked }, "Caratteristiche salvate");
+  });
+}
+
+/* ---------------------------------------------------------- prototipo 3D */
+function destroyPrototipo() {
+  if (!proto3d) return;
+  protoViewCache = proto3d.getView();
+  protoSelectedCache = proto3d.getSelected();
+  proto3d.destroy();
+  proto3d = null;
+}
+
+function paintProtoPanels(model) {
+  const side = $("#protoSide");
+  if (side) side.innerHTML = renderProtoSide(model);
+  const count = $("#protoCountTag");
+  if (count) count.textContent = `${model.parts.length} ${model.parts.length === 1 ? "componente" : "componenti"}`;
+  const dims = $("#protoDimTag");
+  if (dims) dims.textContent = `${model.w} × ${model.h} × ${model.d} mm`;
+}
+
+function paintProtoArmed(armedId) {
+  const info = armedId ? partById(armedId) : null;
+  const chip = $("#protoArmed");
+  if (chip) {
+    chip.hidden = !info;
+    chip.textContent = info ? `Tocca il guscio: ${info.name}` : "";
+  }
+  viewRoot.querySelectorAll("[data-proto-add]").forEach((btn) => {
+    btn.classList.toggle("is-armed", Boolean(info) && btn.dataset.protoAdd === armedId);
+  });
+}
+
+/* Il prototipo cambia pezzo per pezzo: si salva da solo, senza sporcare il
+   registro a ogni trascinamento. */
+function scheduleProtoSave(model) {
+  protoModelCache = model;
+  clearTimeout(protoSaveTimer);
+  protoSaveTimer = setTimeout(async () => {
+    try {
+      await Store.saveProject({ prototype: model }, { silent: true });
+    } catch (err) {
+      toast(esc(err.message), "err");
+    }
+  }, 600);
+}
+
+function bindPrototipo() {
+  const canvas = $("#protoCanvas");
+  if (!canvas || !canvas.getContext) return;
+
+  proto3d = createProto3D(canvas, {
+    model: protoModelCache || state.project?.prototype,
+    view: protoViewCache,
+    selected: protoSelectedCache,
+    onDragging(on) {
+      protoDragging = on;
+      if (!on && pendingRender) {
+        pendingRender = false;
+        setTimeout(() => render({ force: true }), 0);
+      }
+    },
+    onModelChange(model) {
+      paintProtoPanels(model);
+      scheduleProtoSave(model);
+    },
+    onArm(armedId) {
+      paintProtoArmed(armedId);
+    }
+  });
+
+  protoModelCache = proto3d.getModel();
+  paintProtoArmed("");
+
+  viewRoot.querySelectorAll("[data-proto-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.dataset.protoAction;
+      if (action === "reset") proto3d?.resetView();
+      else if (action === "zoom-in") proto3d?.zoomBy(1.15);
+      else if (action === "zoom-out") proto3d?.zoomBy(0.87);
+      else if (action === "clear") {
+        const ok = await confirmDialog({
+          title: "Svuotare il prototipo?",
+          message: "Tutti i componenti posizionati vengono tolti dal guscio. La distinta base riparte da zero.",
+          confirmLabel: "Svuota"
+        });
+        if (ok) proto3d?.clear();
+      }
+    });
+  });
+
+  viewRoot.querySelectorAll("[data-proto-add]").forEach((btn) => {
+    btn.addEventListener("click", () => proto3d?.arm(btn.dataset.protoAdd));
+  });
+
+  viewRoot.querySelectorAll("[data-proto-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cat = btn.dataset.protoCat;
+      viewRoot.querySelectorAll("[data-proto-cat]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      viewRoot.querySelectorAll(".proto-item").forEach((item) => {
+        item.hidden = cat !== "all" && item.dataset.cat !== cat;
+      });
+    });
+  });
+
+  $("#protoForm")?.addEventListener("change", (e) => {
+    const preset = FORMS.find((f) => f.id === e.target.value);
+    if (!preset || !proto3d) return;
+    $("#protoW").value = preset.w;
+    $("#protoH").value = preset.h;
+    $("#protoD").value = preset.d;
+    proto3d.setModel({ ...proto3d.getModel(), form: preset.id, w: preset.w, h: preset.h, d: preset.d });
+  });
+
+  $("#protoShellForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!proto3d) return;
+    proto3d.setModel({
+      ...proto3d.getModel(),
+      form: $("#protoForm")?.value,
+      w: Number($("#protoW")?.value),
+      h: Number($("#protoH")?.value),
+      d: Number($("#protoD")?.value)
+    });
+    toast("Misure applicate", "ok");
+  });
+
+  const side = $("#protoSide");
+  side?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-proto-remove]");
+    if (btn) proto3d?.remove(btn.dataset.protoRemove);
+  });
+  side?.addEventListener("change", (e) => {
+    if (e.target.id !== "protoUnits") return;
+    const units = Math.max(1, Math.min(500, Math.round(Number(e.target.value) || 1)));
+    if (proto3d) proto3d.setModel({ ...proto3d.getModel(), units });
   });
 }
 

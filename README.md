@@ -49,7 +49,7 @@ Alla prima apertura la piattaforma funziona in **modalità locale**: i dati rest
 | **Team** | Inviti via email con ruolo già assegnato, presenza in tempo reale (chi è online e in quale sezione), contributi di ciascuno (attività, file, azioni) |
 | **Registro** | Log automatico di ogni modifica: chi, cosa, quando. Filtrabile per utente e per tipo di azione |
 | **Progetto** | Scheda del contest: problema, target, soluzione, tecnologia, impatto, risorse, data di consegna e checklist dei materiali richiesti |
-| **Prototipo** | Collegamento al sito che presenta la fascia smart e al suo codice. L'indirizzo si imposta in `FASCIA_SITE_URL` dentro `js/firebase-config.js` |
+| **Prototipo** | La fascia smart: collegamento al sito che la presenta e al suo codice (indirizzo in `FASCIA_SITE_URL` dentro `js/firebase-config.js`), più il configuratore 3D con guscio in millimetri, microcontrollori e sensori da posizionare, distinta base e stima dei costi |
 | **Setup** | Stato della piattaforma, collegamento Firebase in 6 passi, regole di sicurezza pronte da incollare, endpoint Cloudflare, azzeramento dati |
 
 Ogni azione importante (creare/modificare/spostare un'attività, caricare o eliminare un file, aggiungere una scadenza, aggiornare la scheda progetto) produce una voce nel **Registro** con nome e orario.
@@ -190,7 +190,8 @@ index.html               shell dell'app (sidebar, topbar, modale, toast)
 css/styles.css           design system completo (variabili, componenti, responsive)
 js/firebase-config.js    configurazione Firebase / Cloudflare / scadenze globali
 js/store.js              livello dati: stessa API per modalità locale e Firebase
-js/views.js              rendering delle 8 sezioni (funzioni pure → HTML)
+js/views.js              rendering delle sezioni (funzioni pure → HTML)
+js/proto3d.js            motore 3D del prototipo su canvas: catalogo componenti, posizionamento, costi
 js/app.js                bootstrap, routing, modali, upload, drag & drop
 js/ui.js                 helper: escape, date, avatar, toast, modali
 js/idb.js                IndexedDB per i file in modalità locale
