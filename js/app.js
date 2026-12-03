@@ -557,6 +557,7 @@ function bindView(view) {
   if (view === "kanban") bindKanban();
   if (view === "archivio") bindArchivio();
   if (view === "progetto") bindProgetto();
+  if (view === "target") bindTarget();
   if (view === "setup") bindSetup();
 }
 
@@ -839,6 +840,46 @@ function bindProgetto() {
       await Store.saveProject({ deliverables }, { silent: true });
       render({ force: true });
     });
+  });
+}
+
+function bindTarget() {
+  const save = async (patch, msg) => {
+    try {
+      await Store.saveProject({ targetProfile: patch });
+      toast(msg, "ok");
+      render({ force: true });
+    } catch (err) {
+      toast(esc(err.message), "err");
+    }
+  };
+
+  const profileForm = $("#targetForm");
+  profileForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = new FormData(profileForm);
+    const get = (k) => String(data.get(k) || "").trim();
+    const traits = (state.project?.targetProfile?.traits) || [];
+    await save({
+      segment: get("segment"),
+      ageRange: get("ageRange"),
+      peopleTested: get("peopleTested"),
+      context: get("context"),
+      need: get("need"),
+      barrier: get("barrier"),
+      usage: get("usage"),
+      channel: get("channel"),
+      evidence: get("evidence"),
+      traits
+    }, "Target salvato");
+  });
+
+  const traitsForm = $("#traitsForm");
+  traitsForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const checked = Array.from(traitsForm.querySelectorAll('input[name="traits"]:checked')).map((i) => i.value);
+    const current = state.project?.targetProfile || {};
+    await save({ ...current, traits: checked }, "Caratteristiche salvate");
   });
 }
 

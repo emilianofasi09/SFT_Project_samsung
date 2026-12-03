@@ -55,6 +55,7 @@ const VIEW_LABELS = {
   team: "Team",
   attivita: "Registro",
   progetto: "Progetto",
+  target: "Target",
   setup: "Setup"
 };
 
@@ -1103,6 +1104,151 @@ service firebase.storage {
   </section>`;
 }
 
+/* =================================================================== TARGET */
+const TARGET_TRAITS = [
+  {
+    title: "Dispositivo e connessione",
+    options: [
+      ["smartphone", "Solo smartphone"],
+      ["computer", "Computer o laptop"],
+      ["tablet", "Tablet"],
+      ["rete-instabile", "Connessione instabile"]
+    ]
+  },
+  {
+    title: "Confidenza col digitale",
+    options: [
+      ["digitale-base", "Poca pratica, va guidato"],
+      ["digitale-media", "Uso quotidiano senza problemi"],
+      ["digitale-avanzata", "Molto esperto, early adopter"]
+    ]
+  },
+  {
+    title: "Bisogni di accessibilità",
+    options: [
+      ["access-visiva", "Bisogno visivo"],
+      ["access-uditiva", "Bisogno uditivo"],
+      ["access-motoria", "Bisogno motorio"],
+      ["access-cognitiva", "Bisogno cognitivo"]
+    ]
+  },
+  {
+    title: "Dove lo userebbe",
+    options: [
+      ["casa", "A casa"],
+      ["scuola", "A scuola"],
+      ["lavoro", "Al lavoro"],
+      ["mobilita", "In mobilità"]
+    ]
+  }
+];
+
+export function renderTarget(state) {
+  const t = (state.project || {}).targetProfile || {};
+  const traits = Array.isArray(t.traits) ? t.traits : [];
+  const on = (v) => (traits.includes(v) ? " checked" : "");
+
+  const traitGroups = TARGET_TRAITS.map((g) => `
+    <div class="trait-group">
+      <span class="field__label">${esc(g.title)}</span>
+      ${g.options.map(([value, label]) => `<label class="check">
+        <input type="checkbox" id="tr-${esc(value)}" name="traits" value="${esc(value)}"${on(value)}>
+        <span class="check__label">${esc(label)}</span>
+      </label>`).join("")}
+    </div>`).join("");
+
+  return `
+  <div class="grid-2">
+    <section class="card">
+      <div class="card__head">
+        <h3>Target del progetto</h3>
+        <span class="muted small">${t.segment ? `Definito: ${esc(t.segment)}` : "Da definire"}</span>
+      </div>
+      <div class="card__body">
+        <form id="targetForm" class="form-grid">
+          <div class="field span-2">
+            <label class="field__label" for="tSegment">Chi è il target</label>
+            <span class="field__hint">Una riga, concreta: chi sono le persone per cui costruite il progetto.</span>
+            <input class="input" id="tSegment" name="segment" value="${esc(t.segment || "")}" placeholder="Es. Studenti con DSA del triennio delle superiori">
+          </div>
+          <div class="field">
+            <label class="field__label" for="tAge">Fascia d'età</label>
+            <input class="input" id="tAge" name="ageRange" value="${esc(t.ageRange || "")}" placeholder="Es. 15-19 anni">
+          </div>
+          <div class="field">
+            <label class="field__label" for="tPeople">Persone già coinvolte</label>
+            <input class="input" id="tPeople" name="peopleTested" type="number" min="0" step="1" value="${esc(t.peopleTested || "")}" placeholder="Es. 8">
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tContext">Contesto di vita</label>
+            <span class="field__hint">Dove studia, lavora o vive; con chi; cosa ha a disposizione.</span>
+            <textarea class="textarea" id="tContext" name="context" rows="3" placeholder="Es. Frequenta il liceo in città, studia sui libri di testo e usa il telefono per gli appunti.">${esc(t.context || "")}</textarea>
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tNeed">Bisogno principale</label>
+            <span class="field__hint">Il bisogno che il progetto deve soddisfare, dal punto di vista del target.</span>
+            <textarea class="textarea" id="tNeed" name="need" rows="3" placeholder="Es. Avere gli stessi materiali degli altri compagni senza dipendere da qualcuno.">${esc(t.need || "")}</textarea>
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tBarrier">Barriera o ostacolo oggi</label>
+            <span class="field__hint">Cosa glielo impedisce adesso: tempo, costi, strumenti, competenze, stigma.</span>
+            <textarea class="textarea" id="tBarrier" name="barrier" rows="3" placeholder="Es. Gli strumenti compensativi esistono ma sono complicati e si vergognano a usarli in classe.">${esc(t.barrier || "")}</textarea>
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tUsage">Come userebbe il progetto</label>
+            <textarea class="textarea" id="tUsage" name="usage" rows="3" placeholder="Es. Apre la web app dallo smartphone durante la lezione e ascolta il testo letto ad alta voce.">${esc(t.usage || "")}</textarea>
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tChannel">Dove lo raggiungete</label>
+            <span class="field__hint">Canali per coinvolgerlo davvero: scuola, associazioni, sportelli, social.</span>
+            <input class="input" id="tChannel" name="channel" value="${esc(t.channel || "")}" placeholder="Es. Sportello DSA della scuola, gruppo Instagram della classe">
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="tEvidence">Cosa avete già osservato</label>
+            <span class="field__hint">Interviste, questionari, citazioni: le prove che il target esiste e ha questo bisogno.</span>
+            <textarea class="textarea" id="tEvidence" name="evidence" rows="3" placeholder="Es. 12 questionari raccolti: 9 dicono di aver rinunciato a un compito per non chiedere aiuto.">${esc(t.evidence || "")}</textarea>
+          </div>
+          <div class="span-2 row row--right">
+            <button class="btn btn--primary" type="submit">Salva target</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card__head">
+          <h3>Caratteristiche</h3>
+          <span class="tag">${traits.length} selezionate</span>
+        </div>
+        <div class="card__body rows">
+          <form id="traitsForm">
+            ${traitGroups}
+            <div class="row row--right" style="margin-top:18px">
+              <button class="btn btn--sm" type="submit">Salva caratteristiche</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card__head"><h3>Perché conta</h3></div>
+        <div class="card__body rows">
+          <div class="side-note">
+            <h4>Un target preciso vince</h4>
+            <ul>
+              <li><b>Stretto</b>: meglio 30 persone chiare che "tutti gli studenti".</li>
+              <li><b>Verificato</b>: ogni caratteristica dovrebbe venire da un'intervista o un dato.</li>
+              <li><b>Coerente</b>: soluzione e impatto devono parlare a questo target, non a un altro.</li>
+            </ul>
+          </div>
+          <p class="muted small">Le caratteristiche selezionate qui sono quelle che userete nel pitch: limita il target a due o tre tratti che contano davvero.</p>
+        </div>
+      </section>
+    </div>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ router */
 export const VIEWS = {
   dashboard: { title: "Dashboard", sub: "Panoramica del progetto", render: renderDashboard },
@@ -1112,6 +1258,7 @@ export const VIEWS = {
   team: { title: "Team", sub: "Presenza e contributi", render: renderTeam },
   attivita: { title: "Registro", sub: "Chi ha fatto cosa e quando", render: renderAttivita },
   progetto: { title: "Progetto", sub: "Scheda per il contest", render: renderProgetto },
+  target: { title: "Target", sub: "A chi è rivolto e che caratteristiche ha", render: renderTarget },
   setup: { title: "Setup", sub: "Firebase, Cloudflare e dati", render: renderSetup }
 };
 
