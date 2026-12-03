@@ -250,10 +250,17 @@ export function normalizeModel(input) {
     },
     fabric: FABRICS.some((f) => f.id === raw.fabric) ? raw.fabric : "neoprene",
     computer: {
-      anchor: CASE_ANCHORS.some((a) => a.id === computerRaw.anchor) ? computerRaw.anchor : "front-center",
+      anchor:
+        computerRaw.anchor === "free" || CASE_ANCHORS.some((a) => a.id === computerRaw.anchor)
+          ? computerRaw.anchor
+          : "front-center",
       w: num(computerRaw.w, 110, 50, 200),
       h: num(computerRaw.h, 80, 40, 180),
-      d: num(computerRaw.d, 26, 10, 70)
+      d: num(computerRaw.d, 26, 10, 70),
+      free: {
+        theta: clamp(Number(computerRaw.free?.theta) || 0, -180, 180),
+        yFrac: clamp(Number(computerRaw.free?.yFrac) || 0, -0.45, 0.45)
+      }
     },
     battery: BATTERIES.some((b) => b.id === raw.battery) ? raw.battery : "mid",
     units: Math.max(1, Math.min(500, Math.round(Number(raw.units) || 1))),
@@ -496,7 +503,11 @@ function buildBox(center, normal, w, h, d) {
 }
 
 function buildComputer(model, geo) {
-  const anchor = CASE_ANCHORS.find((x) => x.id === model.computer.anchor) || CASE_ANCHORS[0];
+  /* "free" è la posizione dove l'utente ha trascinato il guscio */
+  const anchor =
+    model.computer.anchor === "free"
+      ? { id: "free", label: "Posizione libera", theta: model.computer.free.theta, yFrac: model.computer.free.yFrac, lift: 3 }
+      : CASE_ANCHORS.find((x) => x.id === model.computer.anchor) || CASE_ANCHORS[0];
   const theta = deg(anchor.theta);
   const y = anchor.yFrac * geo.H;
   const base = surfPoint(geo, theta, y, anchor.lift);
@@ -697,7 +708,7 @@ export function createProto3D(canvas, options = {}) {
   }
 
   /* punto del capo sotto il puntatore: pannello + coordinate, oppure il guscio */
-  function pick(px, py) {
+  function pick(px, py, opts = {}) {
     if (!cam || !scene) return null;
     const { origin, dir } = rayFrom(px, py);
     let best = null;
@@ -725,11 +736,13 @@ export function createProto3D(canvas, options = {}) {
       }
     });
 
-    scene.computer.faces.forEach((face) => {
-      const [a, b, c, d] = face.p;
-      const hit = rayTriangle(origin, dir, a, b, c) || rayTriangle(origin, dir, a, c, d);
-      if (hit && (!best || hit.t < best.t)) best = { kind: "computer", t: hit.t };
-    });
+    if (!opts.ignoreCase) {
+      scene.computer.faces.forEach((face) => {
+        const [a, b, c, d] = face.p;
+        const hit = rayTriangle(origin, dir, a, b, c) || rayTriangle(origin, dir, a, c, d);
+        if (hit && (!best || hit.t < best.t)) best = { kind: "computer", t: hit.t };
+      });
+    }
 
     return best;
   }
@@ -1053,6 +1066,7 @@ export function createProto3D(canvas, options = {}) {
     rebuildScene();
     draw();
     notifySelect();
+    notify("set");
   }
 
   /* ---- puntatore ---- */
@@ -1103,11 +1117,20 @@ export function createProto3D(canvas, options = {}) {
       draw();
       notifySelect();
     } else {
-      /* toccare il guscio lo mette in evidenza, toccare il tessuto lo toglie */
+      /* il guscio si prende e si trascina: toccarlo senza trascinare lo evidenzia */
       const spot = pick(pos.x, pos.y);
-      const next = spot && spot.kind === "computer" ? "computer" : "";
-      if (state.selected !== next) {
-        state.selected = next;
+      if (spot && spot.kind === "computer") {
+        if (state.selected !== "computer") {
+          state.selected = "computer";
+          draw();
+          notifySelect();
+        }
+        drag = { kind: "case", moved: false };
+        setDragging(true);
+        return;
+      }
+      if (state.selected === "computer") {
+        state.selected = "";
         draw();
         notifySelect();
       }
@@ -1142,6 +1165,29 @@ export function createProto3D(canvas, options = {}) {
       return;
     }
 
+    if (drag.kind === "case") {
+      const spot = pick(pos.x, pos.y, { ignoreCase: true });
+      if (spot && spot.kind === "panel") {
+        const panel = scene.byId.get(spot.panel);
+        if (panel) {
+          const world = panelPoint(panel, spot.u, spot.v);
+          const theta = (Math.atan2(world[0] / scene.geo.a, world[2] / scene.geo.b) * 180) / Math.PI;
+          state.model.computer = {
+            ...state.model.computer,
+            anchor: "free",
+            free: {
+              theta: clamp(theta, -180, 180),
+              yFrac: clamp(world[1] / scene.geo.H, -0.45, 0.45)
+            }
+          };
+          drag.moved = true;
+          rebuildScene();
+          draw();
+        }
+      }
+      return;
+    }
+
     const dx = pos.x - drag.x;
     const dy = pos.y - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
@@ -1162,7 +1208,7 @@ export function createProto3D(canvas, options = {}) {
     } catch {
       /* niente da rilasciare */
     }
-    if (finished.kind === "marker" && finished.moved) notify("move");
+    if ((finished.kind === "marker" || finished.kind === "case") && finished.moved) notify("move");
   }
 
   function onWheel(e) {

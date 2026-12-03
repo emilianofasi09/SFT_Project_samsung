@@ -1378,7 +1378,7 @@ export function renderPrototipo(state) {
 
   const anchors = CASE_ANCHORS.map((a) =>
     `<option value="${esc(a.id)}"${a.id === model.computer.anchor ? " selected" : ""}>${esc(a.label)}</option>`
-  ).join("");
+  ).join("") + `<option value="free"${model.computer.anchor === "free" ? " selected" : ""}>Posizione libera (trascinata sul modello)</option>`;
 
   const batteries = BATTERIES.map((b) =>
     `<option value="${esc(b.id)}"${b.id === model.battery ? " selected" : ""}>${esc(b.label)} — € ${money(b.price)}</option>`
@@ -1485,7 +1485,7 @@ export function renderPrototipo(state) {
               <div class="field span-2">
                 <label class="field__label" for="protoAnchor">Posizione sul capo</label>
                 <select class="input" id="protoAnchor" name="anchor">${anchors}</select>
-                <span class="field__hint">Il guscio può stare nella tasca davanti, oppure spostato davanti ai lati o dietro: il modello si aggiorna subito.</span>
+                <span class="field__hint">Scegli una posizione dal menu — si applica subito — oppure prendi il guscio sul modello e trascinalo dove vuoi: la voce passa da sola a "posizione libera".</span>
               </div>
               <div class="field">
                 <label class="field__label" for="protoCaseW">Larghezza (mm)</label>

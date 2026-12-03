@@ -916,6 +916,10 @@ function paintProtoPanels(model) {
   if (dims) dims.textContent = `torace ${model.fit.chest} mm`;
   const fit = $("#batteryFit");
   if (fit) fit.innerHTML = renderBatteryNote(model);
+  const anchor = $("#protoAnchor");
+  if (anchor && anchor.value !== model.computer.anchor) anchor.value = model.computer.anchor;
+  const battery = $("#protoBattery");
+  if (battery && battery.value !== model.battery) battery.value = model.battery;
 }
 
 function paintProtoArmed(armedId) {
@@ -1025,6 +1029,18 @@ function bindPrototipo() {
       });
       proto3d.setModel({ ...proto3d.getModel(), fabric: radio.value });
     });
+  });
+
+  /* posizione e batteria si applicano appena le scegli: niente pulsante */
+  $("#protoAnchor")?.addEventListener("change", (e) => {
+    if (!proto3d) return;
+    const model = proto3d.getModel();
+    proto3d.setModel({ ...model, computer: { ...model.computer, anchor: e.target.value } });
+  });
+
+  $("#protoBattery")?.addEventListener("change", (e) => {
+    if (!proto3d) return;
+    proto3d.setModel({ ...proto3d.getModel(), battery: e.target.value });
   });
 
   $("#computerForm")?.addEventListener("submit", (e) => {
