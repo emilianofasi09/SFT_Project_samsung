@@ -15,21 +15,22 @@ export const CATALOG = [
   { id: "esp32cam", cat: "mcu", name: "ESP32-CAM", spec: "camera OV2640 2 MP, Wi-Fi e Bluetooth, 4 MB PSRAM", price: 9.9 },
   { id: "esp32cam-mb", cat: "mcu", name: "Scheda ESP32-CAM-MB", spec: "programmatore micro-USB/USB-C per caricare il codice", price: 2.5 },
   { id: "esp32s3", cat: "mcu", name: "ESP32-S3-WROOM CAM", spec: "Wi-Fi e Bluetooth, molti pin, basso consumo, 8 MB PSRAM", price: 24.9 },
+  { id: "esp32s3-devkit", cat: "mcu", name: "ESP32-S3 DevKitC-1 clone (N16R8)", spec: "16 MB flash e 8 MB PSRAM, Wi-Fi e Bluetooth: la scheda più economica", price: 7 },
   { id: "xiao-s3-sense", cat: "mcu", name: "Seeed XIAO ESP32S3 Sense", spec: "minuscola, camera e microfono integrati, da indossare", price: 18.5 },
   { id: "esp32c3", cat: "mcu", name: "ESP32-C3", spec: "minuscolo ed economico, Bluetooth ed ESP-NOW", price: 4.9 },
   { id: "raspberry-pi", cat: "mcu", name: "Raspberry Pi Zero 2 W", spec: "mini-computer Linux: video e AI elaborati a bordo", price: 19.9 },
-  { id: "ov2640-module", cat: "mcu", name: "Modulo telecamera OV2640", spec: "per ESP32-S3, sensore da 2 MP", price: 5.9 },
+  { id: "ov2640-module", cat: "mcu", name: "Modulo telecamera OV2640", spec: "2 MP, si collega all'ESP32-S3: la scelta più economica", price: 4 },
   { id: "pi-camera", cat: "mcu", name: "Raspberry Pi Camera Module", spec: "per Raspberry Pi Zero 2 W", price: 14.9 },
   { id: "usb-camera", cat: "mcu", name: "Micro-camera USB compatta", spec: "si collega e funziona, senza driver", price: 9.9 },
   { id: "lens-wide", cat: "mcu", name: "Obiettivo grandangolare OV2640", spec: "120° o 160°, sostituibile", price: 4.5 },
 
   /* ------------------------------------------------------------- sensori */
-  { id: "vl53l0x", cat: "sensor", name: "VL53L0X (laser ToF)", spec: "fino a 2 m, I2C, piccolo e preciso", price: 3.2 },
+  { id: "vl53l0x", cat: "sensor", name: "VL53L0X (laser ToF)", spec: "fino a 2 m, I2C: quattro per la pettorina, la scelta più economica", price: 1.5 },
   { id: "vl53l1x", cat: "sensor", name: "VL53L1X (laser ToF)", spec: "fino a 4 m, I2C", price: 6.9 },
   { id: "tca9548a", cat: "sensor", name: "Multiplexer I2C TCA9548A", spec: "gestisce 4 sensori ToF con lo stesso indirizzo", price: 2.8 },
   { id: "hcsr04", cat: "sensor", name: "HC-SR04 (ultrasuoni)", spec: "economico, per i test su banco", price: 1.4 },
   { id: "jsnsr04t", cat: "sensor", name: "JSN-SR04T (ultrasuoni)", spec: "sonda stagna IP67, per ambienti umidi", price: 7.9 },
-  { id: "mlx90614", cat: "sensor", name: "MLX90614 (termometro IR)", spec: "calore animale o umano senza contatto", price: 11.9 },
+  { id: "mlx90614", cat: "sensor", name: "MLX90614 (termometro IR)", spec: "calore animale o umano senza contatto (versione clone)", price: 8 },
   { id: "amg8833", cat: "sensor", name: "AMG8833 Grid-EYE (matrice 8×8)", spec: "mappa termica del davanti", price: 39.9 },
   { id: "mlx90640", cat: "sensor", name: "MLX90640 (matrice 32×24)", spec: "termocamera a infrarossi ad alta definizione", price: 59.9 },
   { id: "inmp441", cat: "sensor", name: "Microfono MEMS INMP441", spec: "I2S: clacson, sirene, barche in avvicinamento", price: 3.9 },
@@ -39,8 +40,8 @@ export const CATALOG = [
   { id: "bme680", cat: "sensor", name: "BME680 (qualità dell'aria)", spec: "VOC, temperatura, umidità e pressione", price: 12.5 },
   { id: "mq135", cat: "sensor", name: "MQ-135 (aria e fumo)", spec: "sensore di gas economico", price: 3.9 },
   { id: "bmp280", cat: "sensor", name: "BMP280 (pressione e quota)", spec: "altitudine relativa al metro", price: 2.1 },
-  { id: "bme280", cat: "sensor", name: "BME280 (pressione, temperatura, umidità)", spec: "quota e contesto ambientale", price: 3.5 },
-  { id: "neo6m", cat: "sensor", name: "GPS u-blox NEO-6M", spec: "antenna ceramica attiva, distanza dalla riva", price: 8.9 },
+  { id: "bme280", cat: "sensor", name: "BME280 (pressione, temperatura, umidità)", spec: "quota e contesto ambientale", price: 3 },
+  { id: "neo6m", cat: "sensor", name: "GPS u-blox NEO-6M", spec: "antenna ceramica attiva, distanza dalla riva", price: 5 },
   { id: "neo8m", cat: "sensor", name: "GPS u-blox NEO-8M", spec: "più preciso del NEO-6M, antenna ceramica", price: 14.9 },
   { id: "mpu6050", cat: "sensor", name: "MPU6050 (IMU 6 assi)", spec: "rollio della testa e accelerazione", price: 2.2 },
   { id: "bno055", cat: "sensor", name: "BNO055 (IMU 9 assi)", spec: "con bussola: in che direzione si nuota", price: 19.9 },
@@ -50,9 +51,9 @@ export const CATALOG = [
 
   /* -------------------------------------------------------- riscaldamento */
   { id: "carbon-pad", cat: "heat", name: "Tappetino riscaldante in fibra di carbonio 5 V", spec: "morbido, lavabile, scalda il torace", price: 14.9 },
-  { id: "kapton-film", cat: "heat", name: "Pellicola riscaldante in poliimmide 5 V", spec: "sottile e flessibile, tipo Kapton", price: 8.9 },
+  { id: "kapton-film", cat: "heat", name: "Pellicola riscaldante in poliimmide 5 V", spec: "sottile e flessibile, tipo Kapton", price: 7.5 },
   { id: "ds18b20", cat: "heat", name: "Sonda DS18B20 impermeabile IP68", spec: "temperatura interna della pettorina e dell'acqua", price: 4.2 },
-  { id: "ntc10k", cat: "heat", name: "Termistore NTC 10K impermeabile", spec: "alternativa economica alla sonda", price: 1.9 },
+  { id: "ntc10k", cat: "heat", name: "Termistore NTC 10K impermeabile", spec: "alternativa economica alla sonda", price: 1.5 },
   { id: "mosfet-irf520", cat: "heat", name: "Modulo MOSFET IRF520", spec: "regola il calore in PWM e lo spegne in sicurezza", price: 2.9 },
 
   /* ------------------------------------------------------------ feedback */
@@ -62,13 +63,13 @@ export const CATALOG = [
   { id: "pam8302a", cat: "feedback", name: "Amplificatore PAM8302A", spec: "analogico, 2,5 W", price: 2.4 },
   { id: "speaker-8", cat: "feedback", name: "Mini speaker 8 Ω 1 W", spec: "per il prototipo rapido", price: 1.5 },
   { id: "buzzer", cat: "feedback", name: "Buzzer attivo", spec: "segnale acustico semplice", price: 0.8 },
-  { id: "ws2812b", cat: "feedback", name: "Striscia LED WS2812B (30 LED)", spec: "destra, sinistra e centro con colori diversi", price: 4.5 },
+  { id: "ws2812b", cat: "feedback", name: "Striscia LED WS2812B (60 LED)", spec: "destra, sinistra e centro con colori diversi", price: 3 },
   { id: "led-bright", cat: "feedback", name: "LED ad alta luminosità (coppia)", spec: "destra, sinistra e centro senza striscia", price: 1.2 },
-  { id: "vibmotor", cat: "feedback", name: "Micro-motore a vibrazione a moneta", spec: "3–5 V, uno per lato", price: 1.2 },
+  { id: "vibmotor", cat: "feedback", name: "Micro-motore a vibrazione a moneta", spec: "3–5 V: quattro per la pettorina", price: 0.75 },
   { id: "drv2605l", cat: "feedback", name: "Driver aptico DRV2605L", spec: "pattern di vibrazione diversi", price: 5.9 },
 
   /* --------------------------------------------------------- alimentazione */
-  { id: "tp4056", cat: "power", name: "Modulo di carica TP4056", spec: "protezione da sovraccarico e cortocircuito", price: 1.2 },
+  { id: "tp4056", cat: "power", name: "Modulo di carica TP4056", spec: "protezione da sovraccarico e cortocircuito", price: 1.8 },
   { id: "mt3608", cat: "power", name: "Convertitore step-up MT3608", spec: "porta i 3,7 V della batteria a 5 V stabili", price: 0.9 },
   { id: "slide-switch", cat: "power", name: "Interruttore a slitta miniaturizzato", spec: "accensione ON/OFF fisica", price: 0.4 },
   { id: "qi-kit", cat: "power", name: "Kit ricarica wireless Qi 5 V 1–2 A", spec: "bobina trasmettitore e ricevitore", price: 6.5 },
@@ -81,7 +82,7 @@ export const CATALOG = [
   /* ------------------------------------------------- struttura e materiali */
   { id: "petg", cat: "material", bulk: true, name: "Filamento PETG o ASA (1 kg)", spec: "box posteriore, alloggio camera, base di ricarica", price: 22 },
   { id: "tpu", cat: "material", bulk: true, name: "Filamento TPU (0,5 kg)", spec: "guarnizioni morbide e clip anti-urto", price: 16 },
-  { id: "band-elastic", cat: "material", bulk: true, name: "Fascia elastica sportiva traspirante", spec: "supporto per l'uso outdoor", price: 6 },
+  { id: "band-elastic", cat: "material", bulk: true, name: "Fascia elastica sportiva traspirante", spec: "supporto per l'uso outdoor", price: 5 },
   { id: "band-silicone", cat: "material", bulk: true, name: "Fascia in silicone", spec: "supporto per il nuoto libero", price: 9 },
   { id: "oring", cat: "material", bulk: true, name: "Guarnizione O-ring in silicone", spec: "sigilla la scocca", price: 3.5 },
   { id: "silicone", cat: "material", bulk: true, name: "Mastice siliconico trasparente", spec: "chiusura stagna della scocca", price: 5 },
@@ -95,7 +96,8 @@ export const CATALOG = [
   { id: "jst", cat: "wiring", bulk: true, name: "Connettori JST (kit)", spec: "batteria e moduli staccabili", price: 5 },
   { id: "screws", cat: "wiring", bulk: true, name: "Viti M2 e inserti filettati in ottone (kit)", spec: "chiusura della scocca", price: 8 },
   { id: "heatshrink", cat: "wiring", bulk: true, name: "Guaina termorestringente (kit)", spec: "isola le saldature", price: 4 },
-  { id: "breadboard", cat: "wiring", bulk: true, name: "Breadboard e cavi Dupont (kit)", spec: "primi test su banco", price: 6 }
+  { id: "breadboard", cat: "wiring", bulk: true, name: "Breadboard e cavi Dupont (kit)", spec: "primi test su banco", price: 6 },
+  { id: "pcb-set", cat: "wiring", bulk: true, name: "PCB, cavi e minuteria di montaggio (set)", spec: "saldature, connettori e pezzi di ricambio (10 €)", price: 10 }
 ];
 
 export const CATEGORIES = [
@@ -125,6 +127,46 @@ const LEGACY_PARTS = {
 
 export function resolvePartId(id) {
   return LEGACY_PARTS[id] || id;
+}
+
+/* Distinta economica confermata dal team: 20 componenti in 13 voci, 76 € di
+   materiale più 10 € di spedizione e dazi (86 € in tutto). Un click la
+   dispone sulla pettorina e la porta nella distinta base. */
+export const CHEAP_BOM = {
+  battery: "li2000",
+  bulk: { "pcb-set": 1, "band-elastic": 1 },
+  parts: [
+    { partId: "esp32s3-devkit", panel: "case", u: 0.3, v: 0.45 },
+    { partId: "ov2640-module", panel: "case", u: 0.72, v: 0.45 },
+    { partId: "vl53l0x", panel: "case", u: 0.18, v: 0.72 },
+    { partId: "vl53l0x", panel: "case", u: 0.38, v: 0.72 },
+    { partId: "vl53l0x", panel: "case", u: 0.58, v: 0.72 },
+    { partId: "vl53l0x", panel: "case", u: 0.78, v: 0.72 },
+    { partId: "mlx90614", panel: "case", u: 0.3, v: 0.2 },
+    { partId: "bme280", panel: "case", u: 0.55, v: 0.2 },
+    { partId: "neo6m", panel: "case", u: 0.78, v: 0.2 },
+    { partId: "tp4056", panel: "case", u: 0.5, v: 0.92 },
+    { partId: "pogo", panel: "case", u: 0.88, v: 0.92 },
+    { partId: "ws2812b", panel: "front", u: 0.5, v: 0.8 },
+    { partId: "kapton-film", panel: "front", u: 0.5, v: 0.5 },
+    { partId: "ntc10k", panel: "front", u: 0.34, v: 0.56 },
+    { partId: "vibmotor", panel: "front", u: 0.25, v: 0.34 },
+    { partId: "vibmotor", panel: "front", u: 0.75, v: 0.34 },
+    { partId: "vibmotor", panel: "back", u: 0.3, v: 0.5 },
+    { partId: "vibmotor", panel: "back", u: 0.7, v: 0.5 }
+  ]
+};
+
+/* Sostituisce i componenti del modello con la distinta economica. */
+export function applyCheapBom(input) {
+  const model = normalizeModel(input);
+  const stamp = Date.now().toString(36);
+  return {
+    ...model,
+    battery: CHEAP_BOM.battery,
+    parts: CHEAP_BOM.parts.map((p, i) => ({ ...p, id: `bom_${stamp}_${i}` })),
+    bulk: { ...model.bulk, ...CHEAP_BOM.bulk }
+  };
 }
 
 /* --------------------------------------------------------------- tessuti */
@@ -167,6 +209,7 @@ export const FABRICS = [
 export const BATTERIES = [
   { id: "slim", label: "Batteria 800 mAh", mAh: 800, w: 52, h: 34, t: 8, price: 5.9 },
   { id: "mid", label: "Batteria 1200 mAh", mAh: 1200, w: 62, h: 38, t: 10, price: 7.5 },
+  { id: "li2000", label: "Batteria LiPo 2000 mAh 3,7 V", mAh: 2000, w: 66, h: 44, t: 10, price: 9 },
   { id: "max", label: "Batteria 2200 mAh", mAh: 2200, w: 70, h: 50, t: 12, price: 11.9 }
 ];
 

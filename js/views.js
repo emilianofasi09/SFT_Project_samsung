@@ -1392,7 +1392,7 @@ export function renderPrototipo(state, filters = {}) {
   ).join("") + `<option value="free"${model.computer.anchor === "free" ? " selected" : ""}>Posizione libera (trascinata sul modello)</option>`;
 
   const batteries = BATTERIES.map((b) =>
-    `<option value="${esc(b.id)}"${b.id === model.battery ? " selected" : ""}>${esc(b.label)} — € ${money(b.price)}</option>`
+    `<option value="${esc(b.id)}"${b.id === model.battery ? " selected" : ""}>${esc(b.label)} — ${money(b.price)}</option>`
   ).join("");
 
   const casePresets = CASE_SIZES.map((c) =>
@@ -1452,6 +1452,7 @@ export function renderPrototipo(state, filters = {}) {
               <span class="proto-saved" id="protoSaved" role="status" aria-live="polite"></span>
               <button class="btn btn--sm" type="button" data-proto-action="png">Scarica PNG</button>
               <button class="btn btn--sm" type="button" data-proto-action="pdf">Scarica PDF</button>
+              <button class="btn btn--sm" type="button" data-proto-action="bom" title="Carica la distinta economica confermata: 20 componenti, 86 € con spedizione">Distinta economica</button>
               <button class="btn btn--sm" type="button" data-proto-action="reset">Vista iniziale</button>
               <button class="btn btn--sm" type="button" data-proto-action="zoom-out" aria-label="Riduci la pettorina">−</button>
               <button class="btn btn--sm" type="button" data-proto-action="zoom-in" aria-label="Ingrandisci la pettorina">+</button>

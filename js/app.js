@@ -5,7 +5,7 @@
 import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
 import { renderView, renderProtoSide, renderBatteryNote, catalogKey, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
-import { createProto3D, CASE_SIZES, partById } from "./proto3d.js";
+import { createProto3D, CASE_SIZES, partById, applyCheapBom } from "./proto3d.js";
 import { buildPrototypeExport, downloadBlob } from "./export.js";
 import {
   esc, avatar, toast, openModal, closeModal, confirmDialog, fmtDate, todayISO, ICONS, toISO, daysUntil
@@ -1274,6 +1274,17 @@ function bindPrototipo() {
       else if (action === "png") exportPrototype("png");
       else if (action === "pdf") exportPrototype("pdf");
       else if (action === "reset") proto3d?.resetView();
+      else if (action === "bom") {
+        const ok = await confirmDialog({
+          title: "Caricare la distinta economica?",
+          message: "I componenti sulla pettorina vengono sostituiti con la lista confermata: 13 voci, 20 pezzi, 86 € con spedizione e dazi.",
+          confirmLabel: "Carica"
+        });
+        if (ok && proto3d) {
+          proto3d.setModel(applyCheapBom(proto3d.getModel()));
+          toast("Distinta economica caricata", "ok");
+        }
+      }
       else if (action === "zoom-in") proto3d?.zoomBy(1.15);
       else if (action === "zoom-out") proto3d?.zoomBy(0.87);
       else if (action === "clear") {
