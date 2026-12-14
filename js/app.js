@@ -600,7 +600,9 @@ function showDeck(n, { keepScroll = false } = {}) {
   const slides = Array.from(root.querySelectorAll(".slide"));
   if (!slides.length) return;
 
-  deckIndex = Math.max(0, Math.min(slides.length - 1, Number(n) || 0));
+  const next = Math.max(0, Math.min(slides.length - 1, Number(n) || 0));
+  if (next !== deckIndex) root.dataset.dir = next > deckIndex ? "next" : "prev";
+  deckIndex = next;
 
   slides.forEach((slide, i) => {
     const on = i === deckIndex;

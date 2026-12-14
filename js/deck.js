@@ -1,10 +1,9 @@
 /* ==========================================================================
    PRESENTAZIONE — slide generate dai dati della piattaforma
    --------------------------------------------------------------------------
-   Nessun testo fisso da aggiornare a mano: ogni volta che la pagina si
-   ridisegna, le slide rileggono scheda progetto, target, prototipo, team e
-   scadenze. Se un dato manca, la slide lo dice e offre il collegamento alla
-   sezione da compilare.
+   Poco testo, molta immagine: ogni slide legge scheda progetto, target,
+   prototipo, team e scadenze e mostra solo i numeri che servono. Le foto
+   stanno in assets/deck/.
    ========================================================================== */
 
 import { esc, fmtDate, daysUntil } from "./ui.js";
@@ -16,16 +15,8 @@ import { FASCIA_SITE_URL, GITHUB_URL, DEFAULTS } from "./firebase-config.js";
 /* ------------------------------------------------------------------ helpers */
 const txt = (value) => String(value == null ? "" : value).replace(/\s+/g, " ").trim();
 
-function dayText(date) {
-  const d = daysUntil(date);
-  if (d === null) return "";
-  if (d === 0) return "oggi";
-  if (d < 0) return `${Math.abs(d)} giorni fa`;
-  return d === 1 ? "domani" : `tra ${d} giorni`;
-}
-
 /* Nomi dei componenti che rispondono al filtro, senza doppioni. */
-function names(model, test, max = 3) {
+function names(model, test, max = 2) {
   const found = [];
   model.parts.forEach((part) => {
     const info = partById(part.partId);
@@ -34,14 +25,21 @@ function names(model, test, max = 3) {
   });
   if (!found.length) return "";
   if (found.length <= max) return found.join(", ");
-  return `${found.slice(0, max).join(", ")} e altri ${found.length - max}`;
+  return `${found.slice(0, max).join(", ")} +${found.length - max}`;
 }
 
-const isCamera = (info) => /camera|CAM\b|OV2640|obiettivo/i.test(`${info.name} ${info.id}`);
+const isCamera = (info) => /camera|OV2640|obiettivo/i.test(`${info.name} ${info.id}`);
 const isDetect = (info) => info.cat === "sensor" || isCamera(info);
 const isCompute = (info) => info.cat === "mcu" && !isCamera(info);
 
 const stat = (value, label) => ({ value: String(value), label });
+
+const PHOTO = {
+  cover: "assets/deck/cover.jpg",
+  sea: "assets/deck/mare.jpg",
+  vest: "assets/deck/pettorina.jpg",
+  case: "assets/deck/guscio.jpg"
+};
 
 /* ============================================================== costruzione */
 export function buildSlides(state = {}) {
@@ -56,61 +54,56 @@ export function buildSlides(state = {}) {
   const doneTasks = tasks.filter((t) => t.status === "fatto").length;
   const deliverables = Array.isArray(project.deliverables) ? project.deliverables : [];
   const doneDel = deliverables.filter((d) => d && d.done).length;
+  const nextDel = deliverables.filter((d) => d && !d.done).slice(0, 3);
   const members = (state.members || []).filter((m) => m && m.name);
   const reminders = (state.reminders || [])
     .filter((r) => r && !r.done)
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))
-    .slice(0, 4);
+    .slice(0, 3);
   const activity = (state.activity || []).length;
 
   const days = daysUntil(project.deadline);
   const traits = Array.isArray(target.traits) ? target.traits : [];
 
+  const projectName = txt(project.name);
+  const hasName = projectName && projectName !== DEFAULTS.projectName;
   const slides = [];
 
   /* ------------------------------------------------------------- 01 copertina */
-  const projectName = txt(project.name);
-  const coverTitle = projectName && projectName !== DEFAULTS.projectName ? projectName : "Pettorina smart da nuoto";
-
   slides.push({
     id: "copertina",
-    tone: "cover",
-    kicker: "Samsung Solve for Tomorrow · tecnologie per l'inclusione",
-    title: coverTitle,
-    lead:
-      txt(project.pitch) ||
-      "Una pettorina che avvisa chi nuota in mare da solo: distanza dalla riva, ostacoli, acqua fredda. Voce, vibrazione, luce e calore sulla zona del pericolo.",
+    tone: "photo",
+    background: PHOTO.cover,
+    kicker: "Samsung Solve for Tomorrow · inclusione",
+    title: hasName ? projectName : "Pettorina smart da nuoto",
+    lead: txt(project.pitch) || "Avvisi in mare aperto: riva, ostacoli, freddo. Voce, vibrazione, luce e calore.",
     stats: [
-      stat(cost.count, "componenti in distinta"),
-      stat(money(cost.unit), "materiale per pettorina"),
+      stat(cost.count, "componenti"),
+      stat(money(cost.unit), "materiale"),
       stat(days === null ? "—" : Math.max(0, days), "giorni alla consegna"),
       stat(`${doneDel}/${deliverables.length}`, "materiali pronti")
     ],
-    note: `${projectName && projectName !== DEFAULTS.projectName ? `${projectName} · ` : ""}Squadra: ${txt(project.teamName) || "da definire"} · presentazione generata dalla piattaforma con i dati del sito`
+    note: txt(project.teamName) ? `Squadra ${txt(project.teamName)}` : "Presentazione generata dai dati del sito"
   });
 
   /* --------------------------------------------------------------- 02 problema */
   const problemBullets = [
-    txt(target.barrier) ? `Ostacolo di oggi: ${txt(target.barrier)}` : "",
-    txt(target.context) ? `Contesto: ${txt(target.context)}` : "",
-    txt(target.evidence) ? `Cosa abbiamo osservato: ${txt(target.evidence)}` : ""
+    txt(target.barrier) ? `Oggi: ${txt(target.barrier)}` : "",
+    txt(target.evidence) ? `Prove: ${txt(target.evidence)}` : ""
   ].filter(Boolean);
 
   slides.push({
     id: "problema",
     kicker: "01 · Il problema",
     title: "Chi nuota da solo non vede la riva.",
-    lead:
-      txt(project.problem) ||
-      "In mare aperto mancano i punti di riferimento: la riva si perde, gli ostacoli arrivano senza preavviso e l'acqua fredda toglie sensibilità alle mani.",
-    bullets: problemBullets.length ? problemBullets : [
-      "La distanza dalla riva non si vede e non si stima.",
-      "Barche, boe e bagnanti compaiono senza preavviso.",
-      "L'acqua fredda riduce forza e sensibilità delle mani.",
-      "Gli strumenti sportivi raramente sono accessibili."
-    ],
-    todo: txt(project.problem) && problemBullets.length ? null : {
-      text: "Questa slide usa la scheda Progetto e la sezione Target: compilale per sostituire il testo di base con i vostri dati.",
+    lead: txt(project.problem) || "In mare aperto mancano i riferimenti: la riva si perde, gli ostacoli arrivano senza preavviso.",
+    bullets: (problemBullets.length ? problemBullets : [
+      "Nessun riferimento per tornare a riva.",
+      "Barche e ostacoli senza preavviso."
+    ]).slice(0, 2),
+    image: { src: PHOTO.sea, alt: "Mare aperto senza punti di riferimento" },
+    todo: txt(project.problem) ? null : {
+      text: "Testo di base: i vostri dati arrivano da Progetto e Target.",
       view: "progetto",
       label: "Apri Progetto"
     }
@@ -118,31 +111,25 @@ export function buildSlides(state = {}) {
 
   /* ----------------------------------------------------------------- 03 target */
   const targetBullets = [
-    txt(target.ageRange) ? `Fascia d'età: ${txt(target.ageRange)}` : "",
-    txt(target.need) ? `Bisogno: ${txt(target.need)}` : "",
-    txt(target.usage) ? `Come lo usa: ${txt(target.usage)}` : "",
-    txt(target.channel) ? `Dove lo raggiungiamo: ${txt(target.channel)}` : "",
-    target.peopleTested ? `Persone già coinvolte: ${target.peopleTested}` : ""
+    txt(target.ageRange) ? `Età: ${txt(target.ageRange)}` : "",
+    txt(target.usage) ? `Uso: ${txt(target.usage)}` : "",
+    txt(target.channel) ? `Canale: ${txt(target.channel)}` : ""
   ].filter(Boolean);
 
   slides.push({
     id: "target",
     kicker: "02 · Il target",
-    title: txt(target.segment) || "A chi serve la pettorina",
-    lead:
-      txt(target.context) ||
-      "Nuotatori non vedenti e ipovedenti che vogliono entrare in acqua da soli, senza un accompagnatore accanto.",
-    bullets: targetBullets.length ? targetBullets : [
-      "Chi è: da definire nella sezione Target.",
-      "Bisogno: da definire.",
-      "Prove raccolte: da inserire."
-    ],
+    title: txt(target.segment) || "A chi serve",
+    lead: txt(target.need) || "Serve sapere dove è la riva e quanta strada manca.",
+    bullets: (targetBullets.length ? targetBullets : [
+      "Chi è: da definire in Target."
+    ]).slice(0, 3),
     stats: [
-      stat(traits.length, "caratteristiche scelte"),
+      stat(traits.length, "caratteristiche"),
       stat(target.peopleTested || 0, "persone coinvolte")
     ],
     todo: txt(target.segment) ? null : {
-      text: "La sezione Target è ancora vuota: qui compariranno chi è il target, il bisogno e le prove raccolte.",
+      text: "La sezione Target è vuota.",
       view: "target",
       label: "Apri Target"
     }
@@ -153,60 +140,49 @@ export function buildSlides(state = {}) {
     id: "soluzione",
     kicker: "03 · La soluzione",
     title: "Una fascia che traduce lo spazio in segnali.",
-    lead:
-      txt(project.solution) ||
-      "Un guscio sul petto legge l'ambiente e avvisa subito: la voce dice cosa e dove, la vibrazione e i LED indicano la direzione, il calore segna la zona del pericolo.",
+    lead: txt(project.solution) || "Voce, vibrazione, luce e calore: un canale per ogni senso.",
     bullets: [
-      txt(target.usage) ? `Uso quotidiano: ${txt(target.usage)}` : "",
-      txt(project.technology) ? `Come è fatta: ${txt(project.technology)}` : "",
-      "Si indossa sotto la maglia termica: nessun cavo fuori.",
-      "La ricarica è magnetica, senza contatti da infilare."
-    ].filter(Boolean),
+      txt(target.usage) ? `Uso: ${txt(target.usage)}` : "Sotto la maglia termica, nessun cavo fuori.",
+      "Ricarica magnetica: si appoggia e si aggancia."
+    ].slice(0, 2),
+    image: { src: PHOTO.vest, alt: "Pettorina tecnica con il guscio elettronico sul petto" },
     stats: [
-      stat("3", "canali: voce, vibrazione, luce"),
+      stat("3", "canali"),
       stat("4", "zone termiche"),
-      stat("0", "dipendenze cloud")
+      stat("0", "cloud")
     ],
     todo: txt(project.solution) ? null : {
-      text: "Il testo di base racconta il concept. Scrivi la vostra soluzione nella scheda Progetto per sostituirlo.",
+      text: "Testo di base: la vostra soluzione si scrive in Progetto.",
       view: "progetto",
       label: "Apri Progetto"
     }
   });
 
   /* ------------------------------------------------------------ 05 come funziona */
-  const detect = names(model, isDetect, 3);
-  const compute = names(model, isCompute, 2);
-  const alertParts = names(model, (info) => info.cat === "feedback", 3);
-  const heatParts = names(model, (info) => info.cat === "heat", 2);
-  const powerParts = names(model, (info) => info.cat === "power", 2);
+  const detect = names(model, isDetect, 2);
+  const compute = names(model, isCompute, 1);
+  const alertParts = names(model, (info) => info.cat === "feedback", 2);
+  const heatParts = names(model, (info) => info.cat === "heat", 1);
 
   const steps = [
-    detect ? `1 · Misura: ${detect}. Distanza, ostacoli, acqua e posizione.` : "",
-    compute ? `2 · Decide: ${compute} unisce i dati e sceglie la priorità.` : "",
-    alertParts ? `3 · Avvisa: ${alertParts}. Voce, vibrazione e luce per chi non sente o non vede.` : "",
-    heatParts ? `4 · Riscalda: ${heatParts}. Si scalda solo la zona del pericolo.` : "",
-    powerParts ? `5 · Alimenta: ${powerParts}. Ricarica senza contatti.` : ""
+    detect ? `Misura · ${detect}` : "",
+    compute ? `Decide · ${compute}` : "",
+    alertParts ? `Avvisa · ${alertParts}` : "",
+    heatParts ? `Riscalda · ${heatParts}` : ""
   ].filter(Boolean);
 
   slides.push({
     id: "funziona",
     kicker: "04 · Come funziona",
     title: "Dal sensore all'avviso, senza cloud.",
-    lead: steps.length
-      ? "La sequenza è quella della distinta vera del prototipo: si legge la pettorina che avete montato nella sezione Prototipo."
-      : "Sequenza di base del concept. Aggiungi i componenti nella sezione Prototipo per leggere qui la vostra distinta.",
+    lead: steps.length ? "La sequenza della distinta vera." : "Sequenza di base: monta i componenti per aggiornarla.",
     bullets: steps.length ? steps : [
-      "1 · Misura: sensori di distanza, telecamera, GPS e temperatura dell'acqua.",
-      "2 · Decide: la scheda unisce i dati e sceglie la priorità.",
-      "3 · Avvisa: voce, vibrazione e LED verso il pericolo.",
-      "4 · Riscalda: solo la zona del pericolo, con taglio di sicurezza."
+      "Misura · distanza, camera, GPS",
+      "Decide · la scheda sceglie la priorità",
+      "Avvisa · voce, vibrazione, LED",
+      "Riscalda · solo la zona del pericolo"
     ],
-    todo: steps.length ? null : {
-      text: "La distinta è vuota: questa slide mostra il disegno di base. Posiziona i componenti per renderla reale.",
-      view: "prototipo",
-      label: "Apri Prototipo"
-    }
+    image: { src: PHOTO.case, alt: "Guscio stampato in 3D con camera e contatti di ricarica" }
   });
 
   /* -------------------------------------------------------------- 06 anatomia */
@@ -227,7 +203,7 @@ export function buildSlides(state = {}) {
     id: "anatomia",
     kicker: "05 · Anatomia",
     title: "Dove va ogni pezzo.",
-    lead: `${cost.count} componenti sulla pettorina, ${cost.bulkLines.length} materiali di consumo. Guscio da ${model.computer.w} × ${model.computer.h} × ${model.computer.d} mm, ${model.computer.locked ? "posizione bloccata" : "posizione ancora libera"}.`,
+    lead: `${cost.count} componenti · guscio ${model.computer.w} × ${model.computer.h} × ${model.computer.d} mm${model.computer.locked ? " · bloccato" : ""}`,
     table: anatomyRows.length
       ? {
           head: ["Dove", "Cosa"],
@@ -235,12 +211,9 @@ export function buildSlides(state = {}) {
           foot: ["Tessuto e batteria", `${fabric.label} · ${battery.label}`]
         }
       : null,
-    bullets: anatomyRows.length ? [] : [
-      "Nessun componente posizionato: la distinta della pettorina è vuota.",
-      "Apri la sezione Prototipo e tocca la pettorina per montare i pezzi."
-    ],
+    bullets: anatomyRows.length ? [] : ["Nessun componente montato."],
     todo: anatomyRows.length ? null : {
-      text: "La tabella si riempie da sola quando monti i componenti sul modello 3D.",
+      text: "La tabella si riempie dal modello 3D.",
       view: "prototipo",
       label: "Apri Prototipo"
     }
@@ -255,16 +228,15 @@ export function buildSlides(state = {}) {
   slides.push({
     id: "costi",
     kicker: "06 · Numeri",
-    title: `Materiale del prototipo: ${money(cost.unit)}.`,
-    lead: `${cost.all.length} voci preventivate, componenti sfusi e materiali di consumo compresi. Batteria, stampa del guscio e tessuto sono già dentro la somma.`,
+    title: `Materiale: ${money(cost.unit)}.`,
+    lead: `${cost.all.length} voci · ${cost.units} ${cost.units === 1 ? "esemplare" : "esemplari"} · IVA esclusa`,
     table: {
       head: ["Voce", "Costo"],
       rows: costRows,
-      foot: [`Costo per una pettorina · ${cost.units} ${cost.units === 1 ? "esemplare" : "esemplari"}`, money(cost.total)]
+      foot: [`Totale · ${cost.units} pz`, money(cost.total)]
     },
-    note: "Stima indicativa: non comprende cuciture, spedizioni e IVA.",
     todo: costRows.length <= 3 ? {
-      text: "La distinta è quasi vuota: i costi si calcolano dai componenti montati e dal tessuto scelto.",
+      text: "La distinta è quasi vuota.",
       view: "prototipo",
       label: "Apri Prototipo"
     } : null
@@ -275,15 +247,18 @@ export function buildSlides(state = {}) {
     id: "accessibilita",
     kicker: "07 · Accessibilità",
     title: "Progettata con chi la usa.",
-    lead: "Il progetto parla di inclusione: anche l'interfaccia e gli avvisi devono funzionare per chi non vede o non sente.",
+    lead: "Un canale per ogni senso.",
     bullets: [
-      "Voce in italiano: cosa, dove, quanti metri.",
-      "Vibrazione e LED direzionali: nessun avviso affidato al solo colore.",
-      "Quattro zone termiche: scalda il punto del pericolo, non tutta la schiena.",
-      "Funziona senza rete: i calcoli restano nel guscio.",
-      "Tema chiaro, scuro o automatico, con testo ad alto contrasto."
+      "Voce in italiano: cosa, dove, metri.",
+      "Vibrazione e LED direzionali; mai solo il colore.",
+      "Riscalda solo la zona del pericolo."
     ],
-    stats: [stat("3", "canali di feedback"), stat("4", "zone termiche"), stat("IT", "lingua degli avvisi")]
+    stats: [
+      stat("3", "canali"),
+      stat("4", "zone"),
+      stat("IT", "lingua"),
+      stat("0", "rete")
+    ]
   });
 
   /* -------------------------------------------------------------- 09 stato */
@@ -291,41 +266,37 @@ export function buildSlides(state = {}) {
     id: "stato",
     kicker: "08 · Stato del lavoro",
     title: "Cosa è già pronto.",
-    lead: "Lo stato viene dal lavoro registrato nella piattaforma: attività, materiali e registro.",
-    bullets: deliverables.length
-      ? deliverables.map((d) => `${d && d.done ? "Pronto" : "Da fare"} · ${(d && d.label) || ""}`)
-      : ["Nessun materiale nella scheda Progetto."],
-    stats: [
-      stat(`${doneTasks}/${tasks.length}`, "attività fatte"),
-      stat(`${doneDel}/${deliverables.length}`, "materiali pronti"),
-      stat(activity, "voci nel registro"),
-      stat(members.length, "persone nel team")
+    lead: "Numeri del sito, non promesse.",
+    bullets: nextDel.length
+      ? nextDel.map((d) => `Da fare · ${d.label}`)
+      : ["Tutti i materiali sono pronti."],
+    bars: [
+      { label: "Materiali pronti", value: doneDel, total: deliverables.length },
+      { label: "Attività fatte", value: doneTasks, total: tasks.length }
     ],
-    todo: deliverables.length ? null : {
-      text: "La checklist dei materiali è vuota: compila la scheda Progetto.",
-      view: "progetto",
-      label: "Apri Progetto"
-    }
+    stats: [
+      stat(activity, "voci nel registro"),
+      stat(members.length, "persone")
+    ]
   });
 
   /* ----------------------------------------------------------------- 10 piano */
   slides.push({
     id: "piano",
     kicker: "09 · Piano",
-    title: days === null ? "Le prossime tappe." : `Mancano ${days} giorni alla consegna.`,
+    title: days === null ? "Le prossime tappe." : `Mancano ${days} giorni.`,
     lead: days === null
-      ? "La data di consegna non è ancora impostata. Le tappe qui sotto vengono dalle scadenze del team."
-      : `Consegna: ${fmtDate(project.deadline)}. In mezzo restano ${doneDel}/${deliverables.length} materiali da chiudere.`,
+      ? "Data di consegna da impostare."
+      : `Consegna ${fmtDate(project.deadline)} · ${doneDel}/${deliverables.length} materiali.`,
     bullets: reminders.length
-      ? reminders.map((r) => `${fmtDate(r.date)} · ${r.title}${dayText(r.date) ? ` (${dayText(r.date)})` : ""}`)
-      : ["Nessuna scadenza aperta: aggiungine una dalla sezione Scadenze."],
+      ? reminders.map((r) => `${fmtDate(r.date)} · ${r.title}`)
+      : ["Nessuna scadenza aperta."],
     stats: [
-      stat(days === null ? "—" : Math.max(0, days), "giorni alla consegna"),
-      stat(reminders.length, "scadenze aperte"),
+      stat(reminders.length, "scadenze"),
       stat(tasks.length - doneTasks, "attività aperte")
     ],
     todo: days === null ? {
-      text: "Imposta la data di consegna nella scheda Progetto per far comparire il conto alla rovescia.",
+      text: "Imposta la data di consegna in Progetto.",
       view: "progetto",
       label: "Apri Progetto"
     } : null
@@ -336,14 +307,12 @@ export function buildSlides(state = {}) {
     id: "team",
     kicker: "10 · Il team",
     title: txt(project.teamName) || "La squadra",
-    lead: members.length
-      ? `${members.length} persone, ruoli dichiarati e lavoro tracciato nel registro.`
-      : "Il team non è ancora compilato. I nomi compaiono qui appena inviti i compagni.",
+    lead: members.length ? `${members.length} persone, ruoli dichiarati.` : "Team da compilare.",
     bullets: members.length
-      ? members.map((m) => `${m.name} · ${m.role || "Membro del team"}`)
+      ? members.slice(0, 6).map((m) => `${m.name} · ${m.role || "Membro"}`)
       : ["Nessuna persona nel team."],
     todo: members.length ? null : {
-      text: "Invita i compagni dalla sezione Team: nomi e ruoli finiscono in questa slide.",
+      text: "Invita i compagni da Team.",
       view: "team",
       label: "Apri Team"
     }
@@ -352,19 +321,14 @@ export function buildSlides(state = {}) {
   /* --------------------------------------------------------------- 12 chiusura */
   slides.push({
     id: "chiusura",
+    tone: "photo",
+    background: PHOTO.cover,
     kicker: "11 · Perché conta",
     title: "Autonomia, non solo tecnologia.",
-    lead:
-      txt(project.impact) ||
-      "Chi nuota torna a decidere da solo quando entrare in acqua e quando tornare a riva. Il costo dei materiali resta alla portata di una famiglia.",
-    bullets: [
-      txt(project.resources) ? `Risorse e partner: ${txt(project.resources)}` : "",
-      "Moduli sostituibili: si ripara un pezzo, non tutta la pettorina.",
-      "Prototipo dimostrabile dal vivo, con i dati del guscio.",
-      "Codice e materiali restano nelle mani della squadra."
-    ].filter(Boolean),
+    lead: txt(project.impact) || "Chi nuota torna a decidere da solo quando entrare in acqua e quando tornare.",
+    bullets: ["Moduli sostituibili: si ripara un pezzo.", "Codice e materiali restano alla squadra."],
     actions: [
-      FASCIA_SITE_URL ? { label: "Apri il sito della fascia", href: FASCIA_SITE_URL, primary: true } : null,
+      FASCIA_SITE_URL ? { label: "Sito della fascia", href: FASCIA_SITE_URL, primary: true } : null,
       { label: "Codice su GitHub", href: GITHUB_URL, primary: false }
     ].filter(Boolean)
   });
@@ -385,29 +349,49 @@ function renderTable(table) {
   </table></div>`;
 }
 
+function renderBars(bars) {
+  if (!bars || !bars.length) return "";
+  return `<div class="slide__bars">${bars.map((b) => {
+    const pct = b.total ? Math.round((b.value / b.total) * 100) : 0;
+    return `<div class="slide__bar">
+      <span class="slide__bar-label">${esc(b.label)}</span>
+      <span class="slide__bar-value">${b.value}/${b.total}</span>
+      <span class="progress"><span class="progress__bar" style="width:${pct}%"></span></span>
+    </div>`;
+  }).join("")}</div>`;
+}
+
 function renderSlide(slide, index, total = 1) {
   const tone = slide.tone ? ` slide--${slide.tone}` : "";
   const active = index === 0 ? " is-active" : "";
-  const isCover = slide.tone === "cover";
+  const isPhoto = slide.tone === "photo";
 
   const statsHtml = slide.stats && slide.stats.length
-    ? `<div class="slide__stats${isCover ? " slide__stats--wide" : ""}">${slide.stats
+    ? `<div class="slide__stats${isPhoto ? " slide__stats--wide" : ""}">${slide.stats
         .map((s) => `<div class="slide__stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`)
         .join("")}</div>`
     : "";
 
   const side = [];
-  if (!isCover && statsHtml) side.push(statsHtml);
+  if (slide.image) {
+    side.push(`<figure class="slide__figure"><img src="${esc(slide.image.src)}" alt="${esc(slide.image.alt)}" loading="lazy" decoding="async"></figure>`);
+  }
+  if (!isPhoto && statsHtml) side.push(statsHtml);
+  if (slide.bars) side.push(renderBars(slide.bars));
+
   const tableHtml = slide.table ? renderTable(slide.table) : "";
 
   const bullets = slide.bullets && slide.bullets.length
     ? `<ul class="slide__list">${slide.bullets.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
     : "";
 
-  /* la copertina va in colonna: titolo, frase e quattro numeri larghi.
-     Le tabelle prendono la colonna principale, così restano leggibili. */
-  const body = isCover
-    ? `${bullets}${statsHtml}`
+  /* foto in copertina e in chiusura: testo sopra un velo scuro */
+  const back = slide.background
+    ? `<div class="slide__bg" style="background-image:url('${esc(slide.background)}')" aria-hidden="true"></div>`
+    : "";
+
+  const body = isPhoto
+    ? `<div class="slide__body slide__body--single"><div class="slide__text">${bullets}</div></div>${statsHtml}`
     : bullets || side.length || tableHtml
       ? `<div class="slide__body${side.length ? "" : " slide__body--single"}">
           <div class="slide__text">${bullets}${tableHtml}</div>
@@ -429,6 +413,7 @@ function renderSlide(slide, index, total = 1) {
     : "";
 
   return `<section class="slide${tone}${active}" role="group" aria-roledescription="slide" aria-label="Slide ${index + 1} di ${total}" data-deck-slide="${index}">
+    ${back}
     <p class="slide__kicker">${esc(slide.kicker)}</p>
     <h2 class="slide__title">${esc(slide.title)}</h2>
     ${slide.lead ? `<p class="slide__lead">${esc(slide.lead)}</p>` : ""}
@@ -449,7 +434,7 @@ export function renderPresentazione(state = {}) {
     .join("");
 
   return `
-  <div class="deck" id="deck">
+  <div class="deck" id="deck" data-dir="next">
     <div class="deck__bar">
       <div class="deck__id">
         <span class="deck__mark">SFT</span>
