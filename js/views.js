@@ -14,6 +14,7 @@ import {
   normalizeModel, costOf, money, partById, categoryLabel, panelLabel,
   batteryById, fabricById, batteryFits
 } from "./proto3d.js";
+import { renderPresentazione } from "./deck.js";
 
 /* ------------------------------------------------------------------ helpers */
 export function isOnline(p) {
@@ -1579,6 +1580,7 @@ export const VIEWS = {
   progetto: { title: "Progetto", sub: "Scheda per il contest", render: renderProgetto },
   target: { title: "Target", sub: "A chi è rivolto e che caratteristiche ha", render: renderTarget },
   prototipo: { title: "Prototipo", sub: "Pettorina 3D, guscio computerizzato e componenti", render: renderPrototipo },
+  presentazione: { title: "Presentazione", sub: "Slide generate dai dati del sito", render: renderPresentazione },
   setup: { title: "Setup", sub: "Firebase, Cloudflare e dati", render: renderSetup }
 };
 

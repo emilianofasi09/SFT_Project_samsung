@@ -583,8 +583,140 @@ function bindView(view) {
   if (view === "progetto") bindProgetto();
   if (view === "target") bindTarget();
   if (view === "prototipo") bindPrototipo();
+  if (view === "presentazione") bindDeck();
   if (view === "setup") bindSetup();
 }
+
+/* ------------------------------------------------------- presentazione */
+/* Le slide sono gia' tutte nel documento: si cambia solo quale e' visibile.
+   L'indice vive qui, cosi' un aggiornamento dei dati non riporta alla prima. */
+let deckIndex = 0;
+
+const deckRoot = () => document.getElementById("deck");
+
+function showDeck(n, { keepScroll = false } = {}) {
+  const root = deckRoot();
+  if (!root) return;
+  const slides = Array.from(root.querySelectorAll(".slide"));
+  if (!slides.length) return;
+
+  deckIndex = Math.max(0, Math.min(slides.length - 1, Number(n) || 0));
+
+  slides.forEach((slide, i) => {
+    const on = i === deckIndex;
+    slide.classList.toggle("is-active", on);
+    slide.setAttribute("aria-hidden", on ? "false" : "true");
+  });
+
+  root.querySelectorAll("[data-deck-go]").forEach((dot) => {
+    const on = Number(dot.dataset.deckGo) === deckIndex;
+    dot.classList.toggle("is-active", on);
+    dot.setAttribute("aria-selected", on ? "true" : "false");
+  });
+
+  const pos = root.querySelector("#deckPos");
+  if (pos) pos.textContent = String(deckIndex + 1);
+  const bar = root.querySelector("#deckBar");
+  if (bar) bar.style.width = `${((deckIndex + 1) / slides.length) * 100}%`;
+
+  if (!keepScroll) {
+    const active = slides[deckIndex];
+    if (active) active.scrollTop = 0;
+  }
+}
+
+function setDeckGrid(root, on) {
+  root.classList.toggle("is-grid", on);
+  const btn = root.querySelector('[data-deck-action="grid"]');
+  if (btn) {
+    btn.textContent = on ? "Torna alle slide" : "Tutte le slide";
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+}
+
+function bindDeck() {
+  const root = deckRoot();
+  if (!root) return;
+
+  root.querySelectorAll("[data-deck-go]").forEach((dot) => {
+    dot.addEventListener("click", () => {
+      setDeckGrid(root, false);
+      showDeck(Number(dot.dataset.deckGo));
+    });
+  });
+
+  root.querySelectorAll("[data-deck-slide]").forEach((slide) => {
+    slide.addEventListener("click", (e) => {
+      if (!root.classList.contains("is-grid")) return;
+      if (e.target.closest("a, button")) return;
+      setDeckGrid(root, false);
+      showDeck(Number(slide.dataset.deckSlide));
+    });
+  });
+
+  root.querySelectorAll("[data-deck-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const action = btn.dataset.deckAction;
+      if (action === "prev" || action === "next") {
+        setDeckGrid(root, false);
+        showDeck(deckIndex + (action === "next" ? 1 : -1));
+      } else if (action === "grid") {
+        setDeckGrid(root, !root.classList.contains("is-grid"));
+      } else if (action === "full") {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (root.requestFullscreen) root.requestFullscreen();
+      }
+    });
+  });
+
+  const stage = root.querySelector(".deck__stage");
+  if (stage) {
+    let startX = null;
+    stage.addEventListener("touchstart", (e) => {
+      startX = e.touches[0].clientX;
+    }, { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      if (startX === null) return;
+      const delta = e.changedTouches[0].clientX - startX;
+      if (Math.abs(delta) > 50) showDeck(deckIndex + (delta < 0 ? 1 : -1));
+      startX = null;
+    }, { passive: true });
+  }
+
+  showDeck(deckIndex, { keepScroll: true });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (currentView !== "presentazione") return;
+  if (document.body.classList.contains("modal-open")) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+
+  const root = deckRoot();
+  if (!root) return;
+
+  const key = e.key;
+  if (key === "ArrowRight" || key === "PageDown" || key === " ") {
+    e.preventDefault();
+    setDeckGrid(root, false);
+    showDeck(deckIndex + 1);
+  } else if (key === "ArrowLeft" || key === "PageUp") {
+    e.preventDefault();
+    setDeckGrid(root, false);
+    showDeck(deckIndex - 1);
+  } else if (key === "Home") {
+    e.preventDefault();
+    showDeck(0);
+  } else if (key === "End") {
+    e.preventDefault();
+    showDeck(root.querySelectorAll(".slide").length - 1);
+  } else if (key === "f" || key === "F") {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (root.requestFullscreen) root.requestFullscreen();
+  } else if (key === "g" || key === "G") {
+    setDeckGrid(root, !root.classList.contains("is-grid"));
+  }
+});
 
 function bindKanban() {
   viewRoot.querySelectorAll(".task").forEach((card) => {
