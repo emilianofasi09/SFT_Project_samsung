@@ -8,7 +8,7 @@
 
 import { esc, fmtDate, daysUntil } from "./ui.js";
 import {
-  normalizeModel, costOf, money, partById, panelLabel, batteryById, fabricById
+  normalizeModel, costOf, partById, panelLabel, batteryById, fabricById
 } from "./proto3d.js";
 import { FASCIA_SITE_URL, GITHUB_URL, DEFAULTS } from "./firebase-config.js";
 
@@ -79,7 +79,7 @@ export function buildSlides(state = {}) {
     lead: txt(project.pitch) || "Avvisi in mare aperto: riva, ostacoli, freddo. Voce, vibrazione, luce e calore.",
     stats: [
       stat(cost.count, "componenti"),
-      stat(money(cost.unit), "materiale"),
+      stat(members.length, members.length === 1 ? "persona nel team" : "persone nel team"),
       stat(days === null ? "—" : Math.max(0, days), "giorni alla consegna"),
       stat(`${doneDel}/${deliverables.length}`, "materiali pronti")
     ],
@@ -219,33 +219,10 @@ export function buildSlides(state = {}) {
     }
   });
 
-  /* ----------------------------------------------------------------- 07 costi */
-  const costRows = cost.all.map((line) => [
-    `${line.name}${line.qty > 1 ? ` ×${line.qty}` : ""}`,
-    money(line.subtotal)
-  ]);
-
-  slides.push({
-    id: "costi",
-    kicker: "06 · Numeri",
-    title: `Materiale: ${money(cost.unit)}.`,
-    lead: `${cost.all.length} voci · ${cost.units} ${cost.units === 1 ? "esemplare" : "esemplari"} · IVA esclusa`,
-    table: {
-      head: ["Voce", "Costo"],
-      rows: costRows,
-      foot: [`Totale · ${cost.units} pz`, money(cost.total)]
-    },
-    todo: costRows.length <= 3 ? {
-      text: "La distinta è quasi vuota.",
-      view: "prototipo",
-      label: "Apri Prototipo"
-    } : null
-  });
-
-  /* ---------------------------------------------------------- 08 accessibilità */
+  /* ---------------------------------------------------------- 06 accessibilità */
   slides.push({
     id: "accessibilita",
-    kicker: "07 · Accessibilità",
+    kicker: "06 · Accessibilità",
     title: "Progettata con chi la usa.",
     lead: "Un canale per ogni senso.",
     bullets: [
@@ -261,10 +238,10 @@ export function buildSlides(state = {}) {
     ]
   });
 
-  /* -------------------------------------------------------------- 09 stato */
+  /* -------------------------------------------------------------- 07 stato */
   slides.push({
     id: "stato",
-    kicker: "08 · Stato del lavoro",
+    kicker: "07 · Stato del lavoro",
     title: "Cosa è già pronto.",
     lead: "Numeri del sito, non promesse.",
     bullets: nextDel.length
@@ -280,10 +257,10 @@ export function buildSlides(state = {}) {
     ]
   });
 
-  /* ----------------------------------------------------------------- 10 piano */
+  /* ----------------------------------------------------------------- 08 piano */
   slides.push({
     id: "piano",
-    kicker: "09 · Piano",
+    kicker: "08 · Piano",
     title: days === null ? "Le prossime tappe." : `Mancano ${days} giorni.`,
     lead: days === null
       ? "Data di consegna da impostare."
@@ -302,10 +279,10 @@ export function buildSlides(state = {}) {
     } : null
   });
 
-  /* ------------------------------------------------------------------ 11 team */
+  /* ------------------------------------------------------------------ 09 team */
   slides.push({
     id: "team",
-    kicker: "10 · Il team",
+    kicker: "09 · Il team",
     title: txt(project.teamName) || "La squadra",
     lead: members.length ? `${members.length} persone, ruoli dichiarati.` : "Team da compilare.",
     bullets: members.length
@@ -318,12 +295,12 @@ export function buildSlides(state = {}) {
     }
   });
 
-  /* --------------------------------------------------------------- 12 chiusura */
+  /* --------------------------------------------------------------- 10 chiusura */
   slides.push({
     id: "chiusura",
     tone: "photo",
     background: PHOTO.cover,
-    kicker: "11 · Perché conta",
+    kicker: "10 · Perché conta",
     title: "Autonomia, non solo tecnologia.",
     lead: txt(project.impact) || "Chi nuota torna a decidere da solo quando entrare in acqua e quando tornare.",
     bullets: ["Moduli sostituibili: si ripara un pezzo.", "Codice e materiali restano alla squadra."],
