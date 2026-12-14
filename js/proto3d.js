@@ -91,13 +91,15 @@ export const CATALOG = [
 
   /* --------------------------------------------------- minuteria e cablaggio */
   { id: "magnets", cat: "wiring", bulk: true, name: "Magneti in neodimio N52 (10 pezzi)", spec: "dischetti o anello, auto-allineamento tipo MagSafe", price: 4 },
-  { id: "wires", cat: "wiring", bulk: true, name: "Cavi al silicone 26/28 AWG (kit)", spec: "ultrasottili: centralina dietro, sensori davanti", price: 7 },
   { id: "fpc-camera", cat: "wiring", bulk: true, name: "Cavo flat per telecamera (FPC)", spec: "dati della camera frontale fino al guscio", price: 1.9 },
   { id: "jst", cat: "wiring", bulk: true, name: "Connettori JST (kit)", spec: "batteria e moduli staccabili", price: 5 },
   { id: "screws", cat: "wiring", bulk: true, name: "Viti M2 e inserti filettati in ottone (kit)", spec: "chiusura della scocca", price: 8 },
   { id: "heatshrink", cat: "wiring", bulk: true, name: "Guaina termorestringente (kit)", spec: "isola le saldature", price: 4 },
   { id: "breadboard", cat: "wiring", bulk: true, name: "Breadboard e cavi Dupont (kit)", spec: "primi test su banco", price: 6 },
-  { id: "pcb-set", cat: "wiring", bulk: true, name: "PCB, cavi e minuteria di montaggio (set)", spec: "saldature, connettori e pezzi di ricambio (10 €)", price: 10 }
+  { id: "pcb-set", cat: "wiring", bulk: true, name: "PCB, cavi e minuteria di montaggio (set)", spec: "saldature, connettori e pezzi di ricambio: comprende la stampa 3D", price: 10 },
+
+  /* ------------------------------------------------------------ spedizione */
+  { id: "ship-import", cat: "logistics", bulk: true, name: "Spedizione e dazi (ordine unico)", spec: "una sola volta per tutti i componenti", price: 10 }
 ];
 
 export const CATEGORIES = [
@@ -107,7 +109,8 @@ export const CATEGORIES = [
   { id: "feedback", label: "Feedback" },
   { id: "power", label: "Alimentazione" },
   { id: "material", label: "Materiali" },
-  { id: "wiring", label: "Minuteria" }
+  { id: "wiring", label: "Minuteria" },
+  { id: "logistics", label: "Spedizione" }
 ];
 
 /* Voci generiche tolte dal catalogo perché doppioni dei modelli reali:
@@ -134,7 +137,7 @@ export function resolvePartId(id) {
    dispone sulla pettorina e la porta nella distinta base. */
 export const CHEAP_BOM = {
   battery: "li2000",
-  bulk: { "pcb-set": 1, "band-elastic": 1 },
+  bulk: { "pcb-set": 1, "band-elastic": 1, "ship-import": 1 },
   parts: [
     { partId: "esp32s3-devkit", panel: "case", u: 0.3, v: 0.45 },
     { partId: "ov2640-module", panel: "case", u: 0.72, v: 0.45 },
@@ -165,7 +168,8 @@ export function applyCheapBom(input) {
     ...model,
     battery: CHEAP_BOM.battery,
     parts: CHEAP_BOM.parts.map((p, i) => ({ ...p, id: `bom_${stamp}_${i}` })),
-    bulk: { ...model.bulk, ...CHEAP_BOM.bulk }
+    /* le quantità di materiali ripartono da zero: niente voci vecchie nel conto */
+    bulk: { ...CHEAP_BOM.bulk }
   };
 }
 
@@ -408,12 +412,17 @@ export function costOf(input) {
     };
   });
 
-  const all = [...lines, ...bulkLines, batteryLine, computer, fabricLine];
+  /* il set PCB comprende già stampa 3D, minuteria e tessuto di montaggio:
+     contarli di nuovo gonfierebbe la stima */
+  const bundled = Boolean(model.bulk["pcb-set"]);
+  const extras = bundled ? [batteryLine] : [batteryLine, computer, fabricLine];
+
+  const all = [...lines, ...bulkLines, ...extras];
   const unit = round2(all.reduce((sum, l) => sum + l.subtotal, 0));
   return {
     lines,
     bulkLines,
-    extras: [batteryLine, computer, fabricLine],
+    extras,
     all,
     count: model.parts.length,
     unit,

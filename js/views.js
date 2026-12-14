@@ -1311,7 +1311,7 @@ export function renderProtoSide(input) {
         <span class="proto-units__total">Totale <b>${money(cost.total)}</b></span>
       </div>
     </div>
-    <p class="muted small">Stima indicativa: componenti sfusi, batteria, stampa del guscio e tessuto al metro. Non comprende cuciture, spedizioni e IVA.</p>`;
+    <p class="muted small">Stima indicativa: componenti sfusi, batteria e le quantità di materiali scelte. Con il set PCB nel conto, stampa 3D e minuteria sono già comprese. Non comprende cuciture e IVA.</p>`;
 }
 
 /* Avviso sul rapporto fra batteria scelta e spazio nel guscio. */
