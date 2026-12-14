@@ -132,6 +132,11 @@ function render({ force = false, refocus = "" } = {}) {
     protoModelCache = null;
     protoDirty = false;
   }
+  if (view !== "presentazione") {
+    document.body.classList.remove("deck-full");
+    deckFull = false;
+    deckGrid = false;
+  }
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
 
@@ -591,8 +596,13 @@ function bindView(view) {
 /* Le slide sono gia' tutte nel documento: si cambia solo quale e' visibile.
    L'indice vive qui, cosi' un aggiornamento dei dati non riporta alla prima. */
 let deckIndex = 0;
+/* Il ridisegno della vista (arriva anche dal battito di presenza) ricrea le
+   slide: questi tre valori rimettono la presentazione com'era. */
+let deckGrid = false;
+let deckFull = false;
 
 const deckRoot = () => document.getElementById("deck");
+let deckAnimTimer = 0;
 
 function showDeck(n, { keepScroll = false } = {}) {
   const root = deckRoot();
@@ -601,7 +611,15 @@ function showDeck(n, { keepScroll = false } = {}) {
   if (!slides.length) return;
 
   const next = Math.max(0, Math.min(slides.length - 1, Number(n) || 0));
-  if (next !== deckIndex) root.dataset.dir = next > deckIndex ? "next" : "prev";
+  const moved = next !== deckIndex;
+  if (moved) {
+    root.dataset.dir = next > deckIndex ? "next" : "prev";
+    /* l'animazione parte solo quando si cambia slide: un aggiornamento dei dati
+       non deve far rientrare da capo la slide che si sta guardando */
+    root.classList.add("is-animating");
+    clearTimeout(deckAnimTimer);
+    deckAnimTimer = setTimeout(() => root.classList.remove("is-animating"), 520);
+  }
   deckIndex = next;
 
   slides.forEach((slide, i) => {
@@ -628,12 +646,32 @@ function showDeck(n, { keepScroll = false } = {}) {
 }
 
 function setDeckGrid(root, on) {
-  root.classList.toggle("is-grid", on);
+  deckGrid = Boolean(on);
+  root.classList.toggle("is-grid", deckGrid);
   const btn = root.querySelector('[data-deck-action="grid"]');
   if (btn) {
-    btn.textContent = on ? "Torna alle slide" : "Tutte le slide";
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.textContent = deckGrid ? "Torna alle slide" : "Tutte le slide";
+    btn.setAttribute("aria-pressed", deckGrid ? "true" : "false");
   }
+}
+
+/* Schermo intero senza l'API del browser: la presentazione esce dal riquadro
+   della piattaforma e prende tutta la finestra. Funziona anche su iPad e dentro
+   le anteprime, dove requestFullscreen viene rifiutata. */
+function setDeckFull(root, on) {
+  deckFull = Boolean(on);
+  root.classList.toggle("is-full", deckFull);
+  document.body.classList.toggle("deck-full", deckFull);
+  const btn = root.querySelector('[data-deck-action="full"]');
+  if (btn) {
+    btn.textContent = deckFull ? "Esci dallo schermo intero" : "Schermo intero";
+    btn.setAttribute("aria-pressed", deckFull ? "true" : "false");
+  }
+}
+
+function toggleDeckFull(root) {
+  setDeckFull(root, !deckFull);
+  if (deckFull && root.scrollTo) root.scrollTo({ top: 0 });
 }
 
 function bindDeck() {
@@ -665,8 +703,7 @@ function bindDeck() {
       } else if (action === "grid") {
         setDeckGrid(root, !root.classList.contains("is-grid"));
       } else if (action === "full") {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else if (root.requestFullscreen) root.requestFullscreen();
+        toggleDeckFull(root);
       }
     });
   });
@@ -685,6 +722,8 @@ function bindDeck() {
     }, { passive: true });
   }
 
+  setDeckGrid(root, deckGrid);
+  setDeckFull(root, deckFull);
   showDeck(deckIndex, { keepScroll: true });
 }
 
@@ -713,8 +752,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     showDeck(root.querySelectorAll(".slide").length - 1);
   } else if (key === "f" || key === "F") {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (root.requestFullscreen) root.requestFullscreen();
+    toggleDeckFull(root);
+  } else if (key === "Escape" && root.classList.contains("is-full")) {
+    setDeckFull(root, false);
   } else if (key === "g" || key === "G") {
     setDeckGrid(root, !root.classList.contains("is-grid"));
   }

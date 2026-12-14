@@ -780,8 +780,9 @@ svg{display:block}
 .deck__stage{background:var(--tile);padding:clamp(8px,1.6vw,20px);min-height:clamp(340px,44vh,500px);display:grid}
 .slide{position:relative;display:none;flex-direction:column;justify-content:center;gap:14px;background:var(--surface);border-radius:var(--r-l);padding:clamp(22px,3.2vw,48px);min-height:clamp(320px,42vh,470px);max-height:min(66vh,700px);overflow:auto;scroll-behavior:smooth;overflow-x:hidden}
 .deck:fullscreen .slide{min-height:calc(100vh - 230px);max-height:calc(100vh - 200px)}
-.slide.is-active{display:flex;animation:deckIn .42s var(--out) both}
-.deck[data-dir="prev"] .slide.is-active{--dx:-26px}
+.slide.is-active{display:flex}
+.deck.is-animating .slide.is-active{animation:deckIn .42s var(--out) both}
+.deck.is-animating[data-dir="prev"] .slide.is-active{--dx:-26px}
 @keyframes deckIn{from{opacity:0;transform:translate3d(var(--dx,26px),0,0)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.slide.is-active{animation:none}}
 .slide__kicker{margin:0;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink)}
@@ -840,6 +841,13 @@ svg{display:block}
 .slide__bar-value{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
 .slide__bar .progress{grid-column:1/-1;height:10px}
 .slide__bar .progress__bar{background:var(--accent)}
+
+/* schermo intero senza API del browser: il palco prende tutta la pagina */
+body.deck-full{overflow:hidden}
+.deck.is-full{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;border:0;border-radius:0;background:var(--bg);overflow:hidden}
+.deck.is-full .deck__stage{flex:1;min-height:0;padding:0;grid-template-rows:1fr;align-items:stretch}
+.deck.is-full .slide{border-radius:0;min-height:0;height:100%;max-height:none}
+.deck.is-full .slide__title{font-size:clamp(26px,3.6vw,52px)}
 
 .deck__progress{height:3px;background:var(--tile-2)}
 .deck__progress span{display:block;height:100%;background:var(--accent);transition:width .35s var(--out)}
