@@ -23,7 +23,11 @@
       "storage.rules",
       "*firebase-adminsdk*.json",
       "serviceAccount*.json",
-      "*-credentials.json"
+      "*-credentials.json",
+      "OKComputer_Sensiband_APK_su_GitHub/**",
+      "Sansiband_Samsung/**",
+      "badge/**",
+      "index3.html"
     ],
     "headers": [
       {
