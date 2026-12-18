@@ -4,6 +4,10 @@
    Poco testo, molta immagine: ogni slide legge scheda progetto, target,
    prototipo, team e scadenze e mostra solo i numeri che servono. Le foto
    stanno in assets/deck/.
+
+   Ogni slide può essere modificata a mano (testi e immagini): le modifiche
+   stanno in project.deck[id] e hanno la meglio sui dati generati. Se un
+   campo manca, vale il valore automatico.
    ========================================================================== */
 
 import { esc, fmtDate, daysUntil } from "./ui.js";
@@ -14,6 +18,9 @@ import { FASCIA_SITE_URL, GITHUB_URL, DEFAULTS } from "./firebase-config.js";
 
 /* ------------------------------------------------------------------ helpers */
 const txt = (value) => String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+
+/* Campi che si possono cambiare dall'editor o chiedere a Steve. */
+export const DECK_EDITABLE = ["kicker", "title", "lead", "bullets", "note", "image", "background"];
 
 /* Nomi dei componenti che rispondono al filtro, senza doppioni. */
 function names(model, test, max = 2) {
@@ -42,7 +49,7 @@ const PHOTO = {
 };
 
 /* ============================================================== costruzione */
-export function buildSlides(state = {}) {
+function baseSlidesRaw(state = {}) {
   const project = state.project || {};
   const target = project.targetProfile || {};
   const model = normalizeModel(project.prototype);
@@ -313,6 +320,39 @@ export function buildSlides(state = {}) {
   return slides;
 }
 
+/* Applica le modifiche salvate in project.deck sopra i valori automatici. */
+function applyOverride(slide, ov) {
+  if (!ov || typeof ov !== "object") return slide;
+  const out = { ...slide };
+  if (typeof ov.kicker === "string" && ov.kicker.trim()) out.kicker = ov.kicker;
+  if (typeof ov.title === "string" && ov.title.trim()) out.title = ov.title;
+  if (typeof ov.lead === "string" && ov.lead.trim()) out.lead = ov.lead;
+  if (typeof ov.note === "string" && ov.note.trim()) out.note = ov.note;
+  if (Array.isArray(ov.bullets)) {
+    const list = ov.bullets.map((x) => txt(x)).filter(Boolean);
+    if (list.length) out.bullets = list;
+  }
+  if (ov.image === null) out.image = null;
+  else if (ov.image && typeof ov.image === "object" && typeof ov.image.src === "string") {
+    if (ov.image.src.trim()) {
+      out.image = { src: ov.image.src.trim(), alt: ov.image.alt || out.image?.alt || "" };
+    } else {
+      out.image = null;
+    }
+  }
+  if (typeof ov.background === "string" && ov.background.trim()) out.background = ov.background.trim();
+  return out;
+}
+
+export function baseSlides(state = {}) {
+  return baseSlidesRaw(state);
+}
+
+export function buildSlides(state = {}) {
+  const overrides = state.project?.deck || {};
+  return baseSlides(state).map((slide) => applyOverride(slide, overrides[slide.id]));
+}
+
 /* ================================================================== disegno */
 function renderTable(table) {
   if (!table) return "";
@@ -339,9 +379,9 @@ function renderBars(bars) {
 }
 
 function renderSlide(slide, index, total = 1) {
-  const tone = slide.tone ? ` slide--${slide.tone}` : "";
+  const isPhoto = slide.tone === "photo" || Boolean(slide.background);
+  const tone = isPhoto ? " slide--photo" : "";
   const active = index === 0 ? " is-active" : "";
-  const isPhoto = slide.tone === "photo";
 
   const statsHtml = slide.stats && slide.stats.length
     ? `<div class="slide__stats${isPhoto ? " slide__stats--wide" : ""}">${slide.stats
@@ -367,7 +407,7 @@ function renderSlide(slide, index, total = 1) {
     ? `<div class="slide__bg" style="background-image:url('${esc(slide.background)}')" aria-hidden="true"></div>`
     : "";
 
-  const body = isPhoto
+  const body = isPhoto && !slide.image
     ? `<div class="slide__body slide__body--single"><div class="slide__text">${bullets}</div></div>${statsHtml}`
     : bullets || side.length || tableHtml
       ? `<div class="slide__body${side.length ? "" : " slide__body--single"}">
@@ -389,8 +429,11 @@ function renderSlide(slide, index, total = 1) {
       </div>`
     : "";
 
-  return `<section class="slide${tone}${active}" role="group" aria-roledescription="slide" aria-label="Slide ${index + 1} di ${total}" data-deck-slide="${index}">
+  const num = String(index + 1).padStart(2, "0");
+
+  return `<section class="slide${tone}${active}" role="group" aria-roledescription="slide" aria-label="Slide ${index + 1} di ${total}" data-deck-slide="${index}" data-slide-id="${esc(slide.id)}">
     ${back}
+    <span class="slide__num" aria-hidden="true">${num}<i>/${String(total).padStart(2, "0")}</i></span>
     <p class="slide__kicker">${esc(slide.kicker)}</p>
     <h2 class="slide__title">${esc(slide.title)}</h2>
     ${slide.lead ? `<p class="slide__lead">${esc(slide.lead)}</p>` : ""}
@@ -399,6 +442,34 @@ function renderSlide(slide, index, total = 1) {
     ${todo}
     ${slide.note ? `<p class="slide__note">${esc(slide.note)}</p>` : ""}
   </section>`;
+}
+
+/* Pannello di modifica: si apre con il pulsante "Modifica" e lavora sulla
+   slide che si sta guardando. I campi li riempie app.js. */
+function renderEditor() {
+  return `<aside class="deck__editor" id="deckEditor" hidden aria-label="Modifica della slide">
+    <div class="deck__editor-head">
+      <strong id="deckEditorTitle">Modifica slide</strong>
+      <span class="deck__editor-hint">Le modifiche valgono per tutto il team. Lascia vuoto un campo per tornare al testo automatico.</span>
+    </div>
+    <form class="deck__editor-grid" id="deckEditorForm" autocomplete="off">
+      <label class="deck__field"><span>Occhiello</span><input id="deckEditKicker" name="kicker" type="text"></label>
+      <label class="deck__field"><span>Titolo</span><input id="deckEditTitle" name="title" type="text"></label>
+      <label class="deck__field deck__field--wide"><span>Sottotitolo</span><textarea id="deckEditLead" name="lead" rows="2"></textarea></label>
+      <label class="deck__field deck__field--wide"><span>Punti elenco (uno per riga)</span><textarea id="deckEditBullets" name="bullets" rows="3"></textarea></label>
+      <label class="deck__field"><span>Nota in fondo</span><input id="deckEditNote" name="note" type="text"></label>
+      <label class="deck__field"><span>Immagine (link)</span><input id="deckEditImage" name="image" type="url" placeholder="https://…"></label>
+      <label class="deck__field deck__field--file"><span>Oppure carica un'immagine</span><input id="deckEditFile" type="file" accept="image/*"></label>
+      <label class="deck__field"><span>Sfondo (link)</span><input id="deckEditBg" name="background" type="url" placeholder="https://…"></label>
+      <label class="deck__field deck__field--file"><span>Oppure carica lo sfondo</span><input id="deckEditBgFile" type="file" accept="image/*"></label>
+    </form>
+    <div class="deck__editor-actions">
+      <button class="btn btn--sm" type="button" data-deck-action="edit-reset">Ripristina questa slide</button>
+      <span class="deck__editor-spacer"></span>
+      <button class="btn btn--sm" type="button" data-deck-action="edit-close">Chiudi</button>
+      <button class="btn btn--sm btn--primary" type="button" data-deck-action="edit-save">Salva modifiche</button>
+    </div>
+  </aside>`;
 }
 
 /* Tutte le slide sono nel documento: i pulsanti cambiano quella visibile senza
@@ -417,10 +488,11 @@ export function renderPresentazione(state = {}) {
         <span class="deck__mark">SFT</span>
         <div class="deck__meta">
           <strong>Presentazione del prodotto</strong>
-          <span class="muted small">Dati del sito · aggiornata alle ${esc(time)}</span>
+          <span class="deck__meta-sub">Dati del sito · aggiornata alle ${esc(time)}</span>
         </div>
       </div>
       <div class="deck__tools">
+        <button class="btn btn--sm" type="button" data-deck-action="edit" aria-pressed="false">Modifica</button>
         <button class="btn btn--sm" type="button" data-deck-action="grid" aria-pressed="false">Tutte le slide</button>
         <button class="btn btn--sm" type="button" data-deck-action="full">Schermo intero</button>
       </div>
@@ -429,6 +501,8 @@ export function renderPresentazione(state = {}) {
     <div class="deck__stage" id="deckStage">
       ${slides.map((s, i) => renderSlide(s, i, slides.length)).join("")}
     </div>
+
+    ${renderEditor()}
 
     <div class="deck__progress"><span id="deckBar" style="width:${Math.round(100 / slides.length)}%"></span></div>
 
@@ -439,6 +513,6 @@ export function renderPresentazione(state = {}) {
       <button class="btn btn--sm btn--primary" type="button" data-deck-action="next">Avanti →</button>
     </div>
 
-    <p class="deck__hint">Frecce o spazio per cambiare slide · F per lo schermo intero · G per tutte le slide</p>
+    <p class="deck__hint">Frecce o spazio per cambiare slide · F per lo schermo intero · G per tutte le slide · M per modificare</p>
   </div>`;
 }

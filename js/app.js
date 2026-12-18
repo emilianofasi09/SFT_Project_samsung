@@ -5,6 +5,8 @@
 import "./bg.js";
 import { Store, state, onChange, STATUSES, PRIORITIES, DOC_CATEGORIES, statusLabel } from "./store.js";
 import { renderView, renderProtoSide, renderBatteryNote, catalogKey, VIEWS, VIEW_LABELS, isOnline, onlineMembers, canInviteMembers } from "./views.js";
+import { buildSlides, baseSlides } from "./deck.js";
+import { mountSteve, setSteveVisible } from "./steve.js";
 import { createProto3D, CASE_SIZES, partById, applyCheapBom } from "./proto3d.js";
 import { buildPrototypeExport, downloadBlob } from "./export.js";
 import {
@@ -108,6 +110,7 @@ function render({ force = false, refocus = "" } = {}) {
   if (!state.user) {
     bootEl.hidden = true;
     appEl.hidden = true;
+    setSteveVisible(false);
     renderAuth();
     return;
   }
@@ -115,6 +118,7 @@ function render({ force = false, refocus = "" } = {}) {
   authEl.hidden = true;
   bootEl.hidden = true;
   appEl.hidden = false;
+  setSteveVisible(true);
 
   /* durante un trascinamento sul modello 3D non si ridisegna la vista:
      si perderebbe il trascinamento a metà. */
@@ -136,6 +140,7 @@ function render({ force = false, refocus = "" } = {}) {
     document.body.classList.remove("deck-full");
     deckFull = false;
     deckGrid = false;
+    deckEdit = false;
   }
   $("#viewTitle").textContent = VIEWS[view].title;
   $("#viewSub").textContent = VIEWS[view].sub;
@@ -172,6 +177,11 @@ function restoreDraft(activeId = "") {
   draftFields.forEach((value, id) => {
     const el = document.getElementById(id);
     if (!el || !viewRoot.contains(el)) {
+      stale.push(id);
+      return;
+    }
+    /* i campi file non accettano valori scritti da codice */
+    if (el.type === "file") {
       stale.push(id);
       return;
     }
@@ -600,6 +610,7 @@ let deckIndex = 0;
    slide: questi tre valori rimettono la presentazione com'era. */
 let deckGrid = false;
 let deckFull = false;
+let deckEdit = false;
 
 const deckRoot = () => document.getElementById("deck");
 let deckAnimTimer = 0;
@@ -643,6 +654,163 @@ function showDeck(n, { keepScroll = false } = {}) {
     const active = slides[deckIndex];
     if (active) active.scrollTop = 0;
   }
+  if (deckEdit) fillDeckEditor(root);
+}
+
+/* ------------------------------------------------- editor delle slide */
+/* I campi mostrano il valore attuale (automatico o modificato). Al salvataggio
+   si scrive solo quello che differisce dal valore automatico: così, se un dato
+   del sito cambia, le parti non toccate restano aggiornate da sole. */
+function currentDeckSlides() {
+  return { slides: buildSlides(state), base: baseSlides(state) };
+}
+
+function deckSlideNow() {
+  const { slides, base } = currentDeckSlides();
+  if (!slides.length) return null;
+  const idx = Math.max(0, Math.min(slides.length - 1, deckIndex));
+  const slide = slides[idx];
+  return { slide, baseSlide: base.find((s) => s.id === slide.id) || {}, index: idx, total: slides.length };
+}
+
+function fillDeckEditor(root = deckRoot()) {
+  if (!root) return;
+  const form = root.querySelector("#deckEditorForm");
+  const now = deckSlideNow();
+  if (!form || !now) return;
+  const { slide, baseSlide, index, total } = now;
+  form.dataset.slideId = slide.id;
+  const setVal = (sel, value) => {
+    const el = root.querySelector(sel);
+    if (el && el.value !== value) el.value = value;
+  };
+  const setPh = (sel, value) => {
+    const el = root.querySelector(sel);
+    if (el) el.placeholder = value || "";
+  };
+  const title = root.querySelector("#deckEditorTitle");
+  if (title) title.textContent = `Modifica slide ${index + 1}/${total} · ${slide.title}`;
+  setVal("#deckEditKicker", slide.kicker || "");
+  setVal("#deckEditTitle", slide.title || "");
+  setVal("#deckEditLead", slide.lead || "");
+  setVal("#deckEditBullets", (slide.bullets || []).join("\n"));
+  setVal("#deckEditNote", slide.note || "");
+  setVal("#deckEditImage", slide.image?.src || "");
+  setVal("#deckEditBg", slide.background || "");
+  setPh("#deckEditKicker", baseSlide.kicker);
+  setPh("#deckEditTitle", baseSlide.title);
+  setPh("#deckEditLead", baseSlide.lead);
+  setPh("#deckEditBullets", (baseSlide.bullets || []).join("\n"));
+  setPh("#deckEditNote", baseSlide.note);
+  setPh("#deckEditImage", baseSlide.image?.src);
+  setPh("#deckEditBg", baseSlide.background);
+  const file = root.querySelector("#deckEditFile");
+  if (file) file.value = "";
+  const bgFile = root.querySelector("#deckEditBgFile");
+  if (bgFile) bgFile.value = "";
+}
+
+function setDeckEdit(root, on) {
+  deckEdit = Boolean(on);
+  if (!root) return;
+  root.classList.toggle("is-editing", deckEdit);
+  const btn = root.querySelector('[data-deck-action="edit"]');
+  if (btn) {
+    btn.textContent = deckEdit ? "Chiudi modifica" : "Modifica";
+    btn.setAttribute("aria-pressed", deckEdit ? "true" : "false");
+  }
+  const editor = root.querySelector("#deckEditor");
+  if (editor) editor.hidden = !deckEdit;
+  if (deckEdit) fillDeckEditor(root);
+}
+
+function normText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+async function saveDeckEditor(root) {
+  const form = root?.querySelector("#deckEditorForm");
+  const id = form?.dataset.slideId;
+  const now = deckSlideNow();
+  if (!form || !id || !now) return;
+  const { baseSlide } = now;
+  const val = (sel) => String(root.querySelector(sel)?.value || "").trim();
+
+  const kicker = val("#deckEditKicker");
+  const title = val("#deckEditTitle");
+  const lead = val("#deckEditLead");
+  const note = val("#deckEditNote");
+  const bullets = val("#deckEditBullets").split("\n").map((s) => s.trim()).filter(Boolean);
+  const image = val("#deckEditImage");
+  const background = val("#deckEditBg");
+
+  const patch = {};
+  if (kicker && normText(kicker) !== normText(baseSlide.kicker)) patch.kicker = kicker;
+  if (title && normText(title) !== normText(baseSlide.title)) patch.title = title;
+  if (lead && normText(lead) !== normText(baseSlide.lead)) patch.lead = lead;
+  if (note && normText(note) !== normText(baseSlide.note)) patch.note = note;
+  const baseBullets = (baseSlide.bullets || []).map(normText);
+  if (bullets.length && JSON.stringify(bullets.map(normText)) !== JSON.stringify(baseBullets)) patch.bullets = bullets;
+  const baseImage = baseSlide.image?.src || "";
+  if (image !== baseImage) patch.image = image ? { src: image, alt: baseSlide.image?.alt || "" } : null;
+  const baseBg = baseSlide.background || "";
+  if (background && background !== baseBg) patch.background = background;
+
+  const deck = { ...(state.project?.deck || {}) };
+  if (Object.keys(patch).length) deck[id] = patch;
+  else delete deck[id];
+
+  try {
+    await Store.saveProject({ deck }, { silent: true });
+    toast("Slide aggiornata", "ok");
+    render({ force: true });
+  } catch (err) {
+    toast(esc(err.message), "err");
+  }
+}
+
+async function resetDeckSlide(root) {
+  const form = root?.querySelector("#deckEditorForm");
+  const id = form?.dataset.slideId;
+  if (!id) return;
+  const ok = await confirmDialog({
+    title: "Ripristinare la slide?",
+    message: "Testi e immagini tornano a quelli generati dai dati del sito.",
+    confirmLabel: "Ripristina"
+  });
+  if (!ok) return;
+  const deck = { ...(state.project?.deck || {}) };
+  delete deck[id];
+  try {
+    await Store.saveProject({ deck }, { silent: true });
+    toast("Slide ripristinata", "ok");
+    render({ force: true });
+  } catch (err) {
+    toast(esc(err.message), "err");
+  }
+}
+
+function bindDeckEditorUploads(root) {
+  const wire = (inputSel, targetSel) => {
+    const input = root.querySelector(inputSel);
+    input?.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const target = root.querySelector(targetSel);
+      try {
+        toast("Carico l'immagine…", "info", 1600);
+        const url = await Store.uploadDeckImage(file);
+        if (target) target.value = url;
+        toast("Immagine pronta: premi Salva modifiche", "ok");
+      } catch (err) {
+        toast(esc(err.message), "err");
+      } finally {
+        input.value = "";
+      }
+    });
+  };
+  wire("#deckEditFile", "#deckEditImage");
+  wire("#deckEditBgFile", "#deckEditBg");
 }
 
 function setDeckGrid(root, on) {
@@ -704,9 +872,22 @@ function bindDeck() {
         setDeckGrid(root, !root.classList.contains("is-grid"));
       } else if (action === "full") {
         toggleDeckFull(root);
+      } else if (action === "edit") {
+        setDeckGrid(root, false);
+        setDeckEdit(root, !deckEdit);
+        if (deckEdit) root.querySelector("#deckEditor")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      } else if (action === "edit-close") {
+        setDeckEdit(root, false);
+      } else if (action === "edit-save") {
+        saveDeckEditor(root);
+      } else if (action === "edit-reset") {
+        resetDeckSlide(root);
       }
     });
   });
+
+  root.querySelector("#deckEditorForm")?.addEventListener("submit", (e) => e.preventDefault());
+  bindDeckEditorUploads(root);
 
   const stage = root.querySelector(".deck__stage");
   if (stage) {
@@ -724,6 +905,7 @@ function bindDeck() {
 
   setDeckGrid(root, deckGrid);
   setDeckFull(root, deckFull);
+  setDeckEdit(root, deckEdit);
   showDeck(deckIndex, { keepScroll: true });
 }
 
@@ -757,6 +939,9 @@ document.addEventListener("keydown", (e) => {
     setDeckFull(root, false);
   } else if (key === "g" || key === "G") {
     setDeckGrid(root, !root.classList.contains("is-grid"));
+  } else if (key === "m" || key === "M") {
+    setDeckGrid(root, false);
+    setDeckEdit(root, !deckEdit);
   }
 });
 
@@ -2129,4 +2314,5 @@ async function boot() {
   if (state.error) toast(esc(state.error), "err", 8000);
 }
 
+mountSteve();
 boot();

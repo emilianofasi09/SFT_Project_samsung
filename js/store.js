@@ -79,6 +79,33 @@ function sanitizeName(name = "file") {
     .slice(-120);
 }
 
+/* Riduce una foto a un data URL leggero (max 1400 px, JPEG): serve quando
+   manca Firebase Storage, perché localStorage non regge immagini grandi. */
+function shrinkImageToDataUrl(file, maxSide = 1400, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Impossibile leggere l'immagine."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result));
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        } catch (_) {
+          resolve(String(reader.result));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function dayOffset(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -1025,6 +1052,24 @@ export const Store = {
     writeLocal();
     hydrateLocal();
     emit();
+  },
+
+  /* ---------------------------- immagini presentazione ---------------------------- */
+  /* Carica una foto scelta dall'editor delle slide e restituisce un indirizzo
+     usabile come src: su Firebase Storage se collegato, altrimenti data URL. */
+  async uploadDeckImage(file) {
+    if (!file) throw new Error("Nessun file scelto.");
+    if (!/^image\//.test(file.type || "")) throw new Error("Scegli un file immagine (JPG, PNG, WebP).");
+    if (state.mode === "firebase") {
+      const { ref, uploadBytes, getDownloadURL } = fb.stMod;
+      const objectPath = `projects/sft/deck-${Date.now()}-${sanitizeName(file.name || "immagine.jpg")}`;
+      const snap = await uploadBytes(ref(fb.storage, objectPath), file, {
+        contentType: file.type || "image/jpeg",
+        customMetadata: { uploadedBy: state.user.uid, uploadedByName: state.user.name }
+      });
+      return getDownloadURL(snap.ref);
+    }
+    return shrinkImageToDataUrl(file);
   },
 
   /* ---------------------------- documenti ---------------------------- */
